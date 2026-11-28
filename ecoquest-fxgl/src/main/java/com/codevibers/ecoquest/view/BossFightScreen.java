@@ -23,6 +23,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
+import javafx.scene.shape.Polyline;
 import javafx.scene.shape.Rectangle;
 
 import java.util.ArrayList;
@@ -142,6 +143,25 @@ public final class BossFightScreen extends Screen {
     private Ui.Label titleCard, titleSub;
     private Rectangle arenaDim, arenaBorder;                 // the arena's shade and border: light magenta in her second phase
     private Color dimBase, borderBase;
+
+    // -- the four sorting-room guards, painted into the backdrop: miserable under her, happy the moment she falls --
+    private static final double[][] GUARDS = {      // centre x, centre y, hat-top y, eye y, glow radius: on the arena's border, mostly outside it
+            {ARENA_X1 + 4, 278, 250, 268, 46}, {360, ARENA_Y1 - 10, 58, 76, 46}, {360, ARENA_Y2 - 8, 424, 442, 46}, {ARENA_X2 - 4, 278, 250, 268, 46}};
+    private final Group guardFx = new Group();                             // glows and hearts, under the boss and the Guardian
+    private final Circle[] guardGlow = new Circle[GUARDS.length];
+    private static final String[] MINION_COLOURS = {"green", "blue", "pink", "brown"};     // left, top, bottom, right edge of the arena
+    private final ImageView[] minionSad = new ImageView[GUARDS.length], minionHappy = new ImageView[GUARDS.length];
+    private final List<GuardFx> guardFxList = new ArrayList<>();
+    private ImageView cleanHall;                                          // the backdrop with the guards smiling, faded in when she falls
+    private double guardMood, heartT;
+
+    // -- the guards are forced to throw things at the Guardian in phase 2: slow, small and telegraphed, one after another --
+    private static final double GUARD_THROWS_PER_SEC = 1.5;             // minimal: one throw every two thirds of a second, passed round the four edge minions
+    private static final int[] GUARD_ORDER = {0, 2, 1, 3};              // front left, back right, back left, front right
+    private static final String[] GUARD_SPRITES = {"items/cardboard_box.png", "items/glass_bottle.png", null, null};   // pink and brown throw drawn items (guardItem)
+    private double throwT;
+    private int throwTurn;
+    private final List<TrashBullet> guardShots = new ArrayList<>();
     private double orbitSpin, orbitR, orbitTarget = ORBIT_R, orbitSpeed = 1.7;
     private int hiddenType = -1;
     private double slowT, stinkT, slideT, slideDx, slideDy, stinkBubbleT;
@@ -163,6 +183,8 @@ public final class BossFightScreen extends Screen {
     private final Rectangle chargeBack = new Rectangle(100, 6, Color.web("#000000", 0.45)), chargeFill = new Rectangle(0, 6, Color.web("#7fe8d0"));
     private double charge, chargeT, blessingT, seedLife, seedGrow;
     private int blessingsLeft;
+    private static final int PHASE2_BLESSINGS = 5;                      // phase 2: Mother Nature helps far more often
+    private static final double BLESSING_GAP = 5;                       // seconds before the next seed once one is picked up
     private Group seed;
 
     // -- inner data types ------------------------------------------------------
@@ -205,6 +227,14 @@ public final class BossFightScreen extends Screen {
         final Node node; final double vx, vy, max; double life; final boolean shrink;
         Puff(Node node, double vx, double vy, double life, boolean shrink) {
             this.node = node; this.vx = vx; this.vy = vy; this.life = life; this.max = life; this.shrink = shrink;
+        }
+    }
+
+    /** A tear, a heart or a speech bubble over one of the guards. */
+    private static class GuardFx {
+        final Node node; final Group parent; final double vx, vy, max; double life; final boolean bubble;
+        GuardFx(Node node, Group parent, double vx, double vy, double life, boolean bubble) {
+            this.node = node; this.parent = parent; this.vx = vx; this.vy = vy; this.life = life; this.max = life; this.bubble = bubble;
         }
     }
 
@@ -281,6 +311,11 @@ public final class BossFightScreen extends Screen {
         root.getChildren().add(def.backdrop().startsWith("scene:")        // the boss's arena, dimmed
                 ? StoryFx.scene(def.backdrop().substring("scene:".length()))
                 : Sprites.view(def.backdrop()));
+        if (queenArena) {                                                      // the same hall with the guards smiling: fades in when she falls
+            cleanHall = Sprites.view("backdrop/palace_hall_clean.png");
+            cleanHall.setOpacity(0);
+            root.getChildren().add(cleanHall);
+        }
         Rectangle dim = new Rectangle(Ui.W, Ui.H, Color.web(queenArena ? "#160a26" : "#0d1a0f", 0.62));
         root.getChildren().add(dim);
         arenaDim = dim; dimBase = (Color) dim.getFill();
@@ -304,6 +339,25 @@ public final class BossFightScreen extends Screen {
         border.setStroke(Color.web(queenArena ? "#a070e0" : "#4a9a5a", 0.6)); border.setStrokeWidth(2);
         root.getChildren().add(border);
         arenaBorder = border; borderBase = (Color) border.getStroke();
+
+        // The guards' magenta glow (phase 2) lives with the tears and apologies in guardFx, under the boss and the Guardian
+        guardFx.setMouseTransparent(true);
+        if (queenArena) {
+            for (int i = 0; i < GUARDS.length; i++) {
+                Circle glow = new Circle(GUARDS[i][4], new RadialGradient(0, 0, 0.5, 0.5, 0.5, true, CycleMethod.NO_CYCLE,
+                        new Stop(0, Color.web("#ff4dff", 0.65)), new Stop(1, Color.web("#ff4dff", 0))));
+                glow.setTranslateX(GUARDS[i][0]); glow.setTranslateY(GUARDS[i][1]); glow.setOpacity(0);
+                guardGlow[i] = glow;
+                guardFx.getChildren().add(glow);
+                ImageView sad = Sprites.view("boss/minion_" + MINION_COLOURS[i] + ".png"), happy = Sprites.view("boss/minion_" + MINION_COLOURS[i] + "_happy.png");
+                for (ImageView v : new ImageView[]{sad, happy}) {          // the edge minions: only there in phase 2, smiling once she falls
+                    v.setFitWidth(52); v.setPreserveRatio(true); v.setLayoutX(GUARDS[i][0] - 26); v.setLayoutY(GUARDS[i][1] - 28.5); v.setOpacity(0); v.setMouseTransparent(true); v.setUserData("minion");
+                    guardFx.getChildren().add(v);
+                }
+                minionSad[i] = sad; minionHappy[i] = happy;
+            }
+        }
+        root.getChildren().add(guardFx);
 
         // Sprites
         playerImg  = new ImageView(Wardrobe.sheet(app.save(), app.save().sibling(), false));
@@ -448,7 +502,7 @@ public final class BossFightScreen extends Screen {
             default -> null;
         };
         if (track != null) Audio.playMusic(track, 0.5);
-        if (def.kind() == BossDef.Kind.QUEEN) Audio.preloadLoop("boss_queen_p2_intro.wav", "boss_queen_p2.wav");     // so her second theme is ready the instant it is needed
+        if (def.kind() == BossDef.Kind.QUEEN) Audio.preload("boss_queen_p2.wav");     // so her second theme is ready the instant it is needed
     }
 
     @Override
@@ -476,6 +530,7 @@ public final class BossFightScreen extends Screen {
         if (unhinged) { bossNormal.setVisible(laughTimer > 0); bossRage.setVisible(laughTimer <= 0); }
         laughLabel.setOpacity(Math.max(0, Math.min(1, laughTimer * 2)));
         updateEntrance(tpf);                            // keeps running on the game-over screen so nothing is left half-drawn
+        updateGuards(tpf);
         if (phase == Phase.DEAD) { updateDeathSequence(tpf); return; }
         if (retryActive) { blinkRetry(tpf); return; }
 
@@ -1066,8 +1121,15 @@ public final class BossFightScreen extends Screen {
         dimRect.setOpacity(0); barTop.setLayoutY(-BARS_H); barBottom.setLayoutY(Ui.H);
         titleCard.setOpacity(0); titleSub.setOpacity(0);
         arena.setTranslateX(0); arena.setTranslateY(0);
-        if (arenaDim != null) { arenaDim.setFill(dimBase); arenaBorder.setStroke(borderBase); }
-        tint.setFill(Color.web("#7a22d0", 0.24));
+        if (arenaDim != null) { arenaDim.setFill(dimBase); arenaDim.setOpacity(1); arenaBorder.setStroke(borderBase); }
+        tint.setFill(Color.web("#7a22d0", 0.24)); tint.setOpacity(1);
+        guardMood = 0; heartT = 0;
+        throwT = 1.2; throwTurn = 0; guardShots.clear();
+        guardFxList.clear();
+        guardFx.getChildren().removeIf(n -> !(n instanceof Circle) && !"minion".equals(n.getUserData()));          // the glows and edge minions stay, hearts go
+        for (Circle glow : guardGlow) if (glow != null) glow.setOpacity(0);
+        for (int i = 0; i < GUARDS.length; i++) { if (minionSad[i] != null) minionSad[i].setOpacity(0); if (minionHappy[i] != null) minionHappy[i].setOpacity(0); }
+        if (cleanHall != null) cleanHall.setOpacity(0);
         orbiters.clear(); peels.clear();
         orbitSpin = 0; orbitR = 0; orbitTarget = ORBIT_R; orbitSpeed = 1.7; hiddenType = -1;
         slowT = 0; stinkT = 0; slideT = 0; stinkBubbleT = 0;
@@ -1129,7 +1191,7 @@ public final class BossFightScreen extends Screen {
         }
         if (!windupMusic && windupT <= 0.12) {                          // the player takes a moment to start: lead it in a hair early
             windupMusic = true;
-            Audio.playMusicLoop("boss_queen_p2_intro.wav", "boss_queen_p2.wav", 0.5);     // fades in quietly, then only the loop repeats
+            Audio.playMusic("boss_queen_p2.wav", 0.5);     // straight into the loud part after the silence
         }
         if (windupT <= 0) { windupT = 0; boom(); }
     }
@@ -1137,9 +1199,10 @@ public final class BossFightScreen extends Screen {
     /** The entrance: white flash and thunder, the second theme slams in, the screen shakes, the title card appears. */
     private void boom() {
         unhinged = true;
-        blessingsLeft = 1; blessingT = 3;
+        blessingsLeft = PHASE2_BLESSINGS; blessingT = 3;
         awakenT = AWAKEN_TIME;
         titleT = TITLE_TIME; quakeT = 0.9;
+        throwT = 1.2;                                                // the guards start throwing a moment after she is up
         dimRect.setOpacity(0);
         arenaDim.setFill(Color.web("#ff9cff", 0.45));               // the hall turns light magenta
         arenaBorder.setStroke(Color.web("#ff66ff", 0.85));
@@ -1155,7 +1218,7 @@ public final class BossFightScreen extends Screen {
         flashRect.setFill(Color.WHITE); flashRect.setOpacity(1);
         app.sfx(Sfx.MISSION);
         app.sfx(Sfx.THUNDER);
-        Audio.playMusicLoop("boss_queen_p2_intro.wav", "boss_queen_p2.wav", 0.5);      // no-op if updateWindup already started it
+        Audio.playMusic("boss_queen_p2.wav", 0.5);      // no-op if updateWindup already started it
         orbitR = 0; orbitTarget = ORBIT_R; orbitSpeed = 1.7; hiddenType = -1;
         addGround(auraGlow);
         for (int i = 0; i < 12; i++) {
@@ -1166,6 +1229,133 @@ public final class BossFightScreen extends Screen {
             arena.getChildren().add(n);
         }
         later(0.5, this::hoho);                         // her laugh comes in just after the thunder
+    }
+
+    /**
+     * The four guards. While she is in control (phase 2) they glow magenta and throw things at the Guardian; the moment she
+     * falls the glow lifts, the hall fades to the clean one, and hearts float up from them.
+     */
+    private void updateGuards(double tpf) {
+        if (def.kind() != BossDef.Kind.QUEEN) return;
+        boolean dead = phase == Phase.DEAD;
+        double sinceDeath = dead ? 2.5 - bossDeathTimer : 0;
+        guardMood += ((unhinged && !dead ? 1 : 0) - guardMood) * Math.min(1, tpf * (dead ? 5 : 1.5));   // the glow fades in slowly, lifts quickly
+        double pulse = 0.8 + 0.2 * Math.sin(System.nanoTime() * 1e-9 * 4);
+        for (Circle glow : guardGlow) if (glow != null) glow.setOpacity(guardMood * pulse);
+        for (int i = 0; i < GUARDS.length; i++) {
+            if (minionSad[i] == null) continue;
+            double happyA = dead ? clamp(sinceDeath / 0.6, 0, 1) : 0;
+            minionSad[i].setOpacity(dead ? 1 - happyA : guardMood);
+            minionHappy[i].setOpacity(happyA);
+        }
+
+        guardShots.removeIf(tb -> !trashBullets.contains(tb));
+        if (unhinged && !dead && !retryActive && awakenT <= 0 && windupT <= 0) {
+            throwT -= tpf;
+            if (throwT <= 0) {                                           // next guard in the rotation throws
+                throwT += 1.0 / GUARD_THROWS_PER_SEC;
+                guardThrow(GUARD_ORDER[throwTurn++ % GUARD_ORDER.length]);
+            }
+        }
+        if (dead && !guardShots.isEmpty()) {                             // the moment she falls they stop, and what is in the air is gone
+            for (TrashBullet tb : guardShots) { trashBullets.remove(tb); arena.getChildren().remove(tb.node); }
+            guardShots.clear();
+        }
+        if (dead) {
+            heartT -= tpf;
+            if (heartT <= 0 && sinceDeath > 0.3) {                           // hearts float up from them
+                heartT = 0.1;
+                double[] g = GUARDS[rng.nextInt(GUARDS.length)];
+                ImageView heart = Sprites.view("weapon/heart.png");
+                heart.setFitWidth(14); heart.setFitHeight(14); heart.setPreserveRatio(true);
+                addGuardFx(heart, guardFx, g[0] - 7 + (rng.nextDouble() - 0.5) * 36, g[2] + 10, (rng.nextDouble() - 0.5) * 14, -42, 1.0, false);
+            }
+            double e = clamp(sinceDeath / 1.5, 0, 1);                        // the purple shade lifts and the clean hall shows
+            if (cleanHall != null) cleanHall.setOpacity(e);
+            arenaDim.setOpacity(1 - e);
+            tint.setOpacity(1 - e);
+        }
+        for (Iterator<GuardFx> it = guardFxList.iterator(); it.hasNext(); ) {
+            GuardFx f = it.next();
+            f.life -= tpf;
+            if (f.life <= 0) { f.parent.getChildren().remove(f.node); it.remove(); continue; }
+            f.node.setTranslateX(f.node.getTranslateX() + f.vx * tpf);
+            f.node.setTranslateY(f.node.getTranslateY() + f.vy * tpf);
+            double age = f.max - f.life;
+            f.node.setOpacity(f.bubble ? 0.95 * Math.min(1, Math.min(age / 0.15, f.life / 0.2)) : f.life / f.max);
+        }
+    }
+
+    /** Guard i throws what it was guarding, aimed roughly at the Guardian: slow, small, and it fades in before it can hurt. */
+    private void guardThrow(int i) {
+        double[] g = GUARDS[i];
+        double sx = g[0], sy = g[1] - 10;
+        double aim = Math.atan2(playerCy() - sy, playerCx() - sx) + (rng.nextDouble() - 0.5) * 0.7;   // they do not really want to hit
+        double speed = 120;
+        TrashBullet tb = new TrashBullet(sx, sy, Math.cos(aim) * speed, Math.sin(aim) * speed, guardItem(i));
+        tb.hitR = 14; tb.warn = 0.3; tb.spin = (rng.nextBoolean() ? 1 : -1) * 200;
+        addBullet(tb);
+        guardShots.add(tb);
+    }
+
+    /** What guard i throws: cardboard (green), a glass bottle (blue), an unused computer (pink), rusted parts (brown). */
+    private Node guardItem(int i) {
+        if (GUARD_SPRITES[i] != null) {
+            ImageView icon = Sprites.view(GUARD_SPRITES[i]);
+            icon.setFitWidth(26); icon.setFitHeight(26); icon.setPreserveRatio(true);
+            icon.setX(-13); icon.setY(-13);
+            return new Group(icon);
+        }
+        return i == 2 ? oldComputerNode() : rustyPartNode();
+    }
+
+    /** A dusty, unused computer: beige box, dark cracked screen, little stand. */
+    private Node oldComputerNode() {
+        Rectangle body = new Rectangle(-13, -13, 26, 21);
+        body.setArcWidth(4); body.setArcHeight(4);
+        body.setFill(Color.web("#cfc8ac")); body.setStroke(Color.web("#6e6850")); body.setStrokeWidth(1.5);
+        Rectangle screen = new Rectangle(-10, -10, 20, 14);
+        screen.setArcWidth(3); screen.setArcHeight(3);
+        screen.setFill(Color.web("#2f4a4a")); screen.setStroke(Color.web("#4b4a3a")); screen.setStrokeWidth(1);
+        Rectangle shine = new Rectangle(-8, -8, 6, 3);
+        shine.setFill(Color.web("#8fd0c6", 0.45));
+        Polyline crack = new Polyline(2, -10, -1, -5, 3, -2, 0, 4);
+        crack.setStroke(Color.web("#b6e0d8", 0.8)); crack.setStrokeWidth(1);
+        Rectangle neck = new Rectangle(-3, 8, 6, 4);
+        neck.setFill(Color.web("#a39d85"));
+        Rectangle base = new Rectangle(-9, 12, 18, 3);
+        base.setArcWidth(2); base.setArcHeight(2);
+        base.setFill(Color.web("#b8b196")); base.setStroke(Color.web("#6e6850")); base.setStrokeWidth(1);
+        return new Group(base, neck, body, screen, shine, crack);
+    }
+
+    /** Rusted scrap like the pile in the backdrop: a toothed gear or a hex nut, orange-brown with rust spots. */
+    private Node rustyPartNode() {
+        Group g = new Group();
+        if (rng.nextBoolean()) {
+            Circle teeth = new Circle(12, Color.web("#8e4f26"));
+            teeth.setStroke(Color.web("#5a2e14")); teeth.setStrokeWidth(4);
+            teeth.getStrokeDashArray().addAll(5.0, 4.0);                      // gear teeth, the way the tyre does its tread
+            Circle face = new Circle(8, Color.web("#b46a32"));
+            Circle hub = new Circle(3, Color.web("#3a2414"));
+            g.getChildren().addAll(teeth, face, hub);
+        } else {
+            double[] hex = new double[12];
+            for (int k = 0; k < 6; k++) { hex[k * 2] = Math.cos(k * Math.PI / 3) * 12; hex[k * 2 + 1] = Math.sin(k * Math.PI / 3) * 12; }
+            Polygon nut = new Polygon(hex);
+            nut.setFill(Color.web("#a05a2a")); nut.setStroke(Color.web("#5a2e14")); nut.setStrokeWidth(2);
+            g.getChildren().addAll(nut, new Circle(5, Color.web("#3a2414")));
+        }
+        g.getChildren().addAll(new Circle(1.8, Color.web("#d98a3a")) {{ setTranslateX(-5); setTranslateY(-6); }},
+                new Circle(1.4, Color.web("#d98a3a")) {{ setTranslateX(6); setTranslateY(3); }});     // rust flecks
+        return g;
+    }
+
+    private void addGuardFx(Node n, Group parent, double x, double y, double vx, double vy, double life, boolean bubble) {
+        n.setMouseTransparent(true);
+        n.setTranslateX(x); n.setTranslateY(y);
+        parent.getChildren().add(n);
+        guardFxList.add(new GuardFx(n, parent, vx, vy, life, bubble));
     }
 
     /** Screen shake after the boom, then the title card and the letterbox bars sliding away. */
@@ -1489,6 +1679,7 @@ public final class BossFightScreen extends Screen {
         if (seedGrow >= 1 && Math.hypot(sx - playerCx(), sy - playerCy()) < 28) {
             playerHP = Math.min(MAX_PLAYER_HP, playerHP + 1);
             blessingsLeft--;
+            blessingT = BLESSING_GAP;
             arena.getChildren().remove(seed);
             seed = null;
             spark(sx, sy, Color.web("#7fe05a"), 12, 130);
@@ -1498,7 +1689,7 @@ public final class BossFightScreen extends Screen {
         } else if (seedLife <= 0) {
             arena.getChildren().remove(seed);
             seed = null;
-            blessingT = 4;
+            blessingT = 2;
         }
     }
 
@@ -1509,15 +1700,11 @@ public final class BossFightScreen extends Screen {
             y = ARENA_Y1 + 40 + rng.nextDouble() * (ARENA_Y2 - ARENA_Y1 - 80);
             if (Math.hypot(x - bossCenterX, y - bossCenterY) > 150 && Math.hypot(x - playerCx(), y - playerCy()) > 110) break;
         }
-        Circle halo = new Circle(0, -2, 17, Color.web("#b8ffb0", 0.18));
-        halo.setStroke(Color.web("#b8ffb0", 0.8)); halo.setStrokeWidth(1.5);
-        Ellipse mound = new Ellipse(0, 3, 9, 4), l1 = new Ellipse(-7, -6, 7, 3.5), l2 = new Ellipse(7, -6, 7, 3.5);
-        mound.setFill(Color.web("#6a4a2a"));
-        l1.setRotate(-30); l2.setRotate(30);
-        for (Ellipse leaf : new Ellipse[]{l1, l2}) { leaf.setFill(Color.web("#7fe05a")); leaf.setStroke(Color.web("#2f7a2a")); }
-        Rectangle stem = new Rectangle(-1.5, -6, 3, 9);
-        stem.setFill(Color.web("#4aa03a"));
-        seed = new Group(halo, mound, stem, l1, l2);
+        ImageView glowImg = Sprites.view("world/seed_glow.png");           // the same seed the Guardian runs to in the knight chase
+        glowImg.setFitWidth(70); glowImg.setFitHeight(70); glowImg.setX(-35); glowImg.setY(-37);
+        ImageView seedImg = Sprites.view("world/seed.png");
+        seedImg.setFitWidth(26); seedImg.setFitHeight(32.5); seedImg.setX(-13); seedImg.setY(-22);
+        seed = new Group(glowImg, seedImg);
         seed.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#7fe05a"), 10, 0.7, 0, 0));
         seed.setTranslateX(x); seed.setTranslateY(y);
         seed.setScaleX(0.3); seed.setScaleY(0.3);
