@@ -58,7 +58,7 @@ public final class BossReplayScreen extends Screen {
             new CardSpec(BossDef.EXPERIMENT, "ESCAPE CHASE", Color.web("#F59E0B"),
                     "Junk Cubes \u2022 Sludge Bombs \u2022 Sad Ghosts", "Fastest Escape", "REPLAY CHASE"),
             new CardSpec(BossDef.QUEEN_MUCK, "FINAL BOSS", Color.web("#9333EA"),
-                    "Ricochet Caps \u2022 Rusted Rebar \u2022 Rolling Tires \u2022 Leaky Batteries", "Best Clear", "REPLAY FIGHT"));
+                    "Caps \u2022 Rebar \u2022 Tires \u2022 Batteries \u2022 Trash Bags", "Best Clear", "REPLAY FIGHT"));
 
     private final List<Card> cards = new ArrayList<>();
     private final List<Pill> pills = new ArrayList<>();
@@ -308,9 +308,9 @@ public final class BossReplayScreen extends Screen {
             ImageView portrait = Sprites.view(b == BossDef.EXPERIMENT ? b.story() : b == BossDef.QUEEN_MUCK ? b.laugh() : b.normal());
             portrait.setPreserveRatio(true);
             portrait.setFitWidth(150);
-            portrait.setFitHeight(100);
+            portrait.setFitHeight(b == BossDef.QUEEN_MUCK ? 80 : 100);      // Queen Bijou stands a bit shorter than the knight
             portrait.setLayoutX((CARD_W - portrait.getLayoutBounds().getWidth()) / 2);
-            portrait.setLayoutY(32);
+            portrait.setLayoutY(32 + (100 - portrait.getLayoutBounds().getHeight()));      // feet on the same line on every card
             if (!unlocked) {
                 ColorAdjust shade = new ColorAdjust();
                 shade.setBrightness(-1.0);

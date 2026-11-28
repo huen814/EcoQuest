@@ -139,7 +139,87 @@ def soda_burst():
         ell(b, (x - 1, y - 1, x, y), hexc("#e4b4ff"))
     return finish(b, "#b455ff", [(10, 2), (33, 12), (22, 34), (3, 27)], aura=False)
 
+# ---- Queen Bijou, first phase: same pixel style as her second phase (dark outline, magenta aura, white sparkles) ----
+P1_AURA = "#c455e8"
+
+def bottle_cap():
+    n = 15
+    b = body_canvas(n)
+    ell(b, (1, 1, 12, 12), hexc("#c0153f"))                    # crimson rim
+    ell(b, (3, 3, 10, 10), hexc("#e8ecf6"))                    # silver top
+    px(b, [(4, 4), (5, 4), (4, 5)], WHITE)
+    px(b, [(9, 8), (8, 9), (9, 9)], hexc("#9097a8"))
+    px(b, [(0, 6), (6, 0), (13, 6), (6, 13), (2, 2), (11, 2), (2, 11), (11, 11)], hexc("#c0153f"))   # jagged teeth
+    px(b, [(6, 6), (7, 6), (6, 7), (7, 7)], hexc("#c8ccd8"))
+    return finish(b, P1_AURA, [(0, 13), (14, 0)])
+
+def rebar():
+    w, h = 40, 11
+    b = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    rect(b, 3, 3, 36, 7, hexc("#c9622a"))
+    rect(b, 3, 3, 36, 4, hexc("#e8894a"))                      # lit top edge
+    rect(b, 3, 7, 36, 7, hexc("#8e3d16"))                      # shaded bottom edge
+    for x in range(7, 35, 5):                                  # ribs
+        px(b, [(x, 4), (x + 1, 5), (x, 6)], hexc("#7a2f12"))
+    rect(b, 2, 4, 2, 6, hexc("#e8894a")); rect(b, 37, 4, 37, 6, hexc("#8e3d16"))
+    px(b, [(12, 5), (23, 6), (30, 4)], hexc("#f2b27a"))        # rust flecks
+    return finish(b, P1_AURA, [(1, 1), (38, 9)])
+
+def pipe():
+    w, h = 34, 12
+    b = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    rect(b, 3, 2, 29, 9, hexc("#b5501f"))
+    rect(b, 3, 2, 29, 3, hexc("#d9703a"))
+    rect(b, 3, 9, 29, 9, hexc("#7a2f12"))
+    for x in (8, 15, 22):                                      # rusty collars
+        rect(b, x, 1, x + 1, 10, hexc("#7a2f12"))
+        px(b, [(x, 1)], hexc("#d9703a"))
+    ell(b, (28, 2, 31, 9), hexc("#4a1e0c"))                    # open end
+    px(b, [(29, 4), (29, 5)], hexc("#1a0a05"))
+    px(b, [(11, 5), (18, 6), (25, 4)], hexc("#f2b27a"))
+    return finish(b, P1_AURA, [(1, 0), (32, 11)])
+
+def tire():
+    n = 20
+    b = body_canvas(n)
+    ell(b, (1, 1, 18, 18), hexc("#1a1a1e"))
+    for i in range(12):                                        # ash-gray tread blocks round the edge
+        import math
+        a = i * math.pi / 6
+        x, y = int(round(9.5 + math.cos(a) * 7.6)), int(round(9.5 + math.sin(a) * 7.6))
+        px(b, [(x, y), (x + 1, y), (x, y + 1)], hexc("#8e8e98"))
+    ell(b, (5, 5, 14, 14), hexc("#2e2e36"))
+    ell(b, (7, 7, 12, 12), hexc("#55555f"))
+    px(b, [(9, 9), (10, 9), (9, 10), (10, 10)], hexc("#9a9aa6"))
+    px(b, [(4, 3), (5, 3), (3, 4)], hexc("#4a4a54"))           # sheen
+    return finish(b, P1_AURA, [(0, 1), (19, 18)])
+
+def battery():
+    w, h = 14, 18
+    b = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    rect(b, 2, 4, 11, 15, hexc("#2c2e34"))
+    rect(b, 2, 4, 3, 15, hexc("#4a4d58"))                      # lit side
+    rect(b, 2, 8, 11, 10, hexc("#f2c230"))                     # yellow stripe
+    px(b, [(3, 8), (4, 8)], hexc("#fff08a"))
+    rect(b, 3, 2, 5, 3, hexc("#9a9aa6")); rect(b, 8, 2, 10, 3, hexc("#f2c230"))   # terminals
+    px(b, [(9, 12), (9, 13), (10, 13)], hexc("#44e8ff"))       # leaking drip
+    px(b, [(10, 15)], hexc("#d8fbff"))
+    px(b, [(5, 6), (6, 6)], hexc("#5a5d6a"))
+    return finish(b, P1_AURA, [(0, 1), (13, 16)])
+
+def trash_bag():
+    w, h = 18, 20
+    b = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ell(b, (2, 6, 15, 18), hexc("#58623a"))
+    poly(b, [(6, 7), (7, 3), (9, 2), (11, 3), (11, 7)], hexc("#3a4226"))   # tied neck
+    px(b, [(7, 3), (8, 2)], hexc("#8a9660"))
+    px(b, [(5, 9), (5, 10), (6, 8)], hexc("#a0ac74"))          # shine
+    px(b, [(12, 14), (13, 13), (12, 15), (11, 16)], hexc("#1c2014"))
+    px(b, [(7, 13), (8, 14), (9, 12)], hexc("#434d2c"))
+    return finish(b, P1_AURA, [(0, 5), (17, 18)])
+
 os.makedirs(OUT, exist_ok=True)
-for name, fn in [("trash_can", soda_can), ("trash_wrapper", wrapper), ("trash_core", apple_core), ("trash_shard", shard), ("soda_burst", soda_burst)]:
+for name, fn in [("trash_can", soda_can), ("trash_wrapper", wrapper), ("trash_core", apple_core), ("trash_shard", shard), ("soda_burst", soda_burst),
+                 ("queen_cap", bottle_cap), ("queen_rebar", rebar), ("queen_pipe", pipe), ("queen_tire", tire), ("queen_battery", battery), ("queen_bag", trash_bag)]:
     fn().save(os.path.join(OUT, name + ".png"))
 print("done")

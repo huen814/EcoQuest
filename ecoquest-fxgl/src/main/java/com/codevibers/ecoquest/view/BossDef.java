@@ -43,7 +43,7 @@ public enum BossDef {
 
     /** The final boss: Queen Bijou of the Grand Heap, on her throne in the palace hall. Fought after the last level. */
     QUEEN_MUCK("QUEEN BIJOU OF THE GRAND HEAP", 50, Kind.QUEEN, "boss/queen_bijou.png", "boss/queen_bijou_rage.png", "boss/queen_bijou_laugh.png",
-            "OHOHOHO!", "backdrop/palace_hall.png", 144, 216, 65, 1.6, 0.9, List.of(), List.of());
+            "OHOHOHO!", "backdrop/palace_hall.png", 120, 180, 55, 1.6, 0.9, List.of(), List.of());
 
     /** Decides which attack patterns the boss uses. */
     public enum Kind { QUEEN, MOUND, CHASE }

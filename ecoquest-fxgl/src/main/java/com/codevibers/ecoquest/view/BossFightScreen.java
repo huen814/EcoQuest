@@ -129,6 +129,7 @@ public final class BossFightScreen extends Screen {
 
     // -- Queen Bijou, second phase ---------------------------------------------
     private static final int PHASE2_HP = 80;
+    private static final double PHASE2_FIRE_GAP = 1.08;      // was 0.9 (rage pace): more breathing room between her phase 2 attacks
     private static final double AWAKEN_TIME = 2.6, ORBIT_R = 95, SLIDE_TIME = 0.9;
     private static final Color AURA = Color.web("#b455ff");
     private boolean unhinged;
@@ -156,10 +157,13 @@ public final class BossFightScreen extends Screen {
     private double guardMood, heartT;
 
     // -- the guards are forced to throw things at the Guardian in phase 2: slow, small and telegraphed, one after another --
-    private static final double GUARD_THROWS_PER_SEC = 1.5;             // minimal: one throw every two thirds of a second, passed round the four edge minions
+    private static final double GUARD_THROWS_PER_SEC = 1.25;             // minimal: one throw every two thirds of a second, passed round the four edge minions
     private static final int[] GUARD_ORDER = {0, 2, 1, 3};              // front left, back right, back left, front right
     private static final String[] GUARD_SPRITES = {"items/cardboard_box.png", "items/glass_bottle.png", null, null};   // pink and brown throw drawn items (guardItem)
-    private double throwT;
+    private static final double MINION_R = 25, PLAYER_R = 10;      // body contact with a guard: the Guardian is stopped, nothing more
+    private final double[] guardBump = new double[GUARDS.length];
+    private double bumpSfxT;
+    private double throwT, guardPauseT;                              // guardPauseT: the guards hold their throws while she uses a wide attack, so there is always room to move
     private int throwTurn;
     private final List<TrashBullet> guardShots = new ArrayList<>();
     private double orbitSpin, orbitR, orbitTarget = ORBIT_R, orbitSpeed = 1.7;
@@ -179,12 +183,21 @@ public final class BossFightScreen extends Screen {
     private final DropShadow bossAura = new DropShadow(BlurType.GAUSSIAN, Color.web("#c060ff"), 28, 0.55, 0, 0);
 
     // -- help for the Guardian: Spirit Bottle overcharge and Mother Nature's blessing ----
-    private static final double OVERCHARGE_FILL = 20, OVERCHARGE_TIME = 4, OVERCHARGE_CD = 0.21;
-    private final Rectangle chargeBack = new Rectangle(100, 6, Color.web("#000000", 0.45)), chargeFill = new Rectangle(0, 6, Color.web("#7fe8d0"));
+    private static final double OVERCHARGE_FILL = 17, OVERCHARGE_TIME = 4, OVERCHARGE_CD = 0.21;
+    private static final double BAR_W = 100;
+    private static final javafx.scene.paint.LinearGradient CHARGE_IDLE = new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.web("#c8fff4")), new Stop(0.5, Color.web("#5fe3c8")), new Stop(1, Color.web("#1f9e86")));
+    private static final javafx.scene.paint.LinearGradient CHARGE_LIVE = new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.web("#fff6c0")), new Stop(0.5, Color.web("#ffd84a")), new Stop(1, Color.web("#e0900f")));
+    private final Rectangle chargeBack = new Rectangle(BAR_W + 4, 10, Color.web("#0b1220", 0.75)), chargeFill = new Rectangle(0, 6, Color.web("#7fe8d0"));
+    private final Rectangle chargeGloss = new Rectangle(0, 2, Color.web("#ffffff", 0.4));          // a glossy highlight along the top of the fill
+    private final Group chargeTicks = new Group();                                                 // quarter marks across the bar
+    private final DropShadow chargeGlow = new DropShadow(BlurType.GAUSSIAN, Color.web("#7fe8d0"), 8, 0.5, 0, 0);
+    private Ui.Label chargeLabel;
     private double charge, chargeT, blessingT, seedLife, seedGrow;
     private int blessingsLeft;
-    private static final int PHASE2_BLESSINGS = 5;                      // phase 2: Mother Nature helps far more often
-    private static final double BLESSING_GAP = 5;                       // seconds before the next seed once one is picked up
+    private static final int PHASE2_BLESSINGS = 6;                      // phase 2: Mother Nature helps far more often
+    private static final double BLESSING_GAP = 4;                       // seconds before the next seed once one is picked up
     private Group seed;
 
     // -- inner data types ------------------------------------------------------
@@ -206,6 +219,7 @@ public final class BossFightScreen extends Screen {
         boolean ricochet, persist, harmless, flicker;   // persist: stays after hurting; harmless: just sitting there (a fuse)
         double spin, breathe, trailT;     // degrees per second; pulse size; trail timer
         Color trail;                      // leaves a fading trail of this colour
+        double trailGap = 0.04;           // seconds between trail specks
         Consumer<TrashBullet> onExpire;   // what happens when its life runs out
         final Node node;
         TrashBullet(double x, double y, double vx, double vy, Color col) { this(x, y, vx, vy, blob(7, col)); }
@@ -246,6 +260,7 @@ public final class BossFightScreen extends Screen {
     private static class Lob {
         final double sx, sy, tx, ty, dur, arc; double t;
         final Node node, shadow; final Runnable onLand;
+        Color trail; double trailT;                                    // optional sparkle trail while it flies
         Lob(double sx, double sy, double tx, double ty, double dur, double arc, Node node, Node shadow, Runnable onLand) {
             this.sx = sx; this.sy = sy; this.tx = tx; this.ty = ty; this.dur = dur; this.arc = arc;
             this.node = node; this.shadow = shadow; this.onLand = onLand;
@@ -254,20 +269,11 @@ public final class BossFightScreen extends Screen {
 
     /** A rusty rod or pipe wrapped in a magenta telekinetic glow. */
     private static class Rod {
-        double x, y, ang, t, vx, vy; final double hover; final int slot, count; boolean flying;
+        double x, y, ang, t, vx, vy, trailT; final double hover; final int slot, count; boolean flying;
         final Group node = new Group(); final DropShadow glow = new DropShadow(BlurType.GAUSSIAN, Color.web("#ff2fd0"), 10, 0.6, 0, 0);
         Rod(int slot, int count, double hover, boolean pipe) {
             this.slot = slot; this.count = count; this.hover = hover;
-            double len = pipe ? 62 : 72, h = pipe ? 10 : 5;
-            Rectangle body = new Rectangle(-len / 2, -h / 2, len, h);
-            body.setArcWidth(4); body.setArcHeight(4);
-            body.setFill(Color.web(pipe ? "#b5501f" : "#c9622a")); body.setStroke(Color.web("#7a2f12")); body.setStrokeWidth(1.2);
-            node.getChildren().add(body);
-            for (int i = 0; i < 3; i++) {                                  // rust bands (pipe) or ribs (rebar)
-                Rectangle band = new Rectangle(-len / 2 + 10 + i * (len - 22) / 2.0, -h / 2 - (pipe ? 1.5 : 0), pipe ? 4 : 2, h + (pipe ? 3 : 0));
-                band.setFill(Color.web(pipe ? "#7a2f12" : "#8e3d16"));
-                node.getChildren().add(band);
-            }
+            node.getChildren().add(pipe ? spriteWH("boss/queen_pipe.png", 68, 24) : spriteWH("boss/queen_rebar.png", 80, 22));   // pixel-art rod, same style as her phase 2 trash
             node.setEffect(glow);
             node.setMouseTransparent(true);
         }
@@ -285,7 +291,7 @@ public final class BossFightScreen extends Screen {
     }
 
     private static class Orbiter {
-        final int type; final double offset; final Node node;
+        final int type; final double offset; final Node node; int side;     // side: 0 not placed yet, 1 behind her, 2 in front of her
         Orbiter(int type, double offset, Node node) { this.type = type; this.offset = offset; this.node = node; }
     }
 
@@ -427,7 +433,22 @@ public final class BossFightScreen extends Screen {
         root.getChildren().add(barFrame);
         root.getChildren().remove(bossLabel);
         root.getChildren().add(root.getChildren().indexOf(barFrame) + 1, bossLabel);
-        for (Rectangle r : new Rectangle[]{chargeBack, chargeFill}) { r.setLayoutX(14); r.setLayoutY(48); root.getChildren().add(r); }
+        // Spirit Bottle charge bar: rounded dark track with a glowing rim, glossy gradient fill, quarter marks and a small label
+        chargeBack.setArcWidth(10); chargeBack.setArcHeight(10);
+        chargeBack.setStroke(Color.web("#7fe8d0", 0.85)); chargeBack.setStrokeWidth(1.5);
+        chargeBack.setLayoutX(14); chargeBack.setLayoutY(48);
+        chargeFill.setArcWidth(6); chargeFill.setArcHeight(6); chargeFill.setFill(CHARGE_IDLE);
+        chargeFill.setLayoutX(16); chargeFill.setLayoutY(50);
+        chargeGloss.setArcWidth(2); chargeGloss.setArcHeight(2);
+        chargeGloss.setLayoutX(16); chargeGloss.setLayoutY(50.5);
+        for (int k = 1; k < 4; k++) {
+            Rectangle tick = new Rectangle(1, 6, Color.web("#ffffff", 0.28));
+            tick.setLayoutX(16 + k * BAR_W / 4); tick.setLayoutY(50);
+            chargeTicks.getChildren().add(tick);
+        }
+        chargeLabel = new Ui.Label("SPIRIT", 7, Color.web("#9ff3e0"));
+        chargeLabel.setLayoutX(14 + BAR_W + 12); chargeLabel.setLayoutY(49);
+        for (Node n : new Node[]{chargeBack, chargeFill, chargeGloss, chargeTicks, chargeLabel}) { n.setMouseTransparent(true); root.getChildren().add(n); }
         auraGlow.setMouseTransparent(true); stinkNode.setMouseTransparent(true);
 
         // Retry overlay
@@ -534,7 +555,7 @@ public final class BossFightScreen extends Screen {
         if (phase == Phase.DEAD) { updateDeathSequence(tpf); return; }
         if (retryActive) { blinkRetry(tpf); return; }
 
-        fightTime += tpf;
+        if (windupT <= 0 && awakenT <= 0) fightTime += tpf;     // the phase 2 cutscene is not fight time
 
         // -- player movement --
         double dx = 0, dy = 0, speed = PLAYER_SPEED;
@@ -550,6 +571,7 @@ public final class BossFightScreen extends Screen {
         }
         playerX = clamp(playerX + dx, ARENA_X1,  ARENA_X2 - PX);
         playerY = clamp(playerY + dy, ARENA_Y1,  ARENA_Y2 - SH);
+        collideGuards(tpf);
 
         // -- player shoot --
         shootCooldown -= tpf;
@@ -580,7 +602,7 @@ public final class BossFightScreen extends Screen {
             if (bossFireTimer <= 0) {
                 double wait = def.kind() == BossDef.Kind.MOUND ? fireMound() : unhinged ? fireUnhinged() : fireQueen();
                 bossPattern = (bossPattern + 1) % 60;
-                bossFireInterval = phase == Phase.RAGE ? def.fireRage() : def.fireNormal();
+                bossFireInterval = unhinged ? PHASE2_FIRE_GAP : phase == Phase.RAGE ? def.fireRage() : def.fireNormal();
                 bossFireTimer = bossFireInterval * wait;     // big attacks leave a longer breather
             }
         }
@@ -722,6 +744,12 @@ public final class BossFightScreen extends Screen {
         lobs.add(new Lob(sx, sy, tx, ty, dur, arc, projectile, shadow, onLand));
     }
 
+    /** Same as lob, with a trail of little glowing specks behind it while it flies. */
+    private void lob(double sx, double sy, double tx, double ty, double dur, double arc, Node projectile, Color shadowCol, Runnable onLand, Color trail) {
+        lob(sx, sy, tx, ty, dur, arc, projectile, shadowCol, onLand);
+        lobs.get(lobs.size() - 1).trail = trail;
+    }
+
     private void updateLobs(double tpf) {
         for (Lob l : new ArrayList<>(lobs)) {
             l.t += tpf / l.dur;
@@ -730,6 +758,14 @@ public final class BossFightScreen extends Screen {
             l.node.setTranslateX(l.sx + (l.tx - l.sx) * p);
             l.node.setTranslateY(l.sy + (l.ty - l.sy) * p - h);
             l.node.setRotate(l.node.getRotate() + 420 * tpf);
+            if (l.trail != null) {
+                l.trailT -= tpf;
+                if (l.trailT <= 0) {
+                    l.trailT = 0.05;
+                    puff(blob(2.2 + rng.nextDouble() * 2, l.trail), l.node.getTranslateX() + (rng.nextDouble() - 0.5) * 8, l.node.getTranslateY() + (rng.nextDouble() - 0.5) * 8,
+                            (rng.nextDouble() - 0.5) * 20, 10 + rng.nextDouble() * 20, 0.4, true, false);
+                }
+            }
             double g = 0.6 + 0.9 * p;
             l.shadow.setScaleX(g); l.shadow.setScaleY(g);
             if (l.t >= 1) {
@@ -896,6 +932,7 @@ public final class BossFightScreen extends Screen {
             TrashBullet tb = new TrashBullet(bossCenterX, bossCenterY, Math.cos(ang) * speed, Math.sin(ang) * speed, capShape());
             tb.hitR = 11; tb.ricochet = true; tb.bounces = 3; tb.spin = 720;
             tb.trail = Color.web("#ff3fa0");
+            tb.node.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#ff3fa0"), 8, 0.55, 0, 0));
             tb.onExpire = t -> {                                     // shatters after its last bounce
                 spark(t.x, t.y, Color.web("#d8dce8"), 7, 150);
                 spark(t.x, t.y, Color.web("#c0153f"), 4, 110);
@@ -905,17 +942,7 @@ public final class BossFightScreen extends Screen {
         app.sfx(Sfx.FULL);
     }
 
-    private Polygon capShape() {
-        Polygon p = new Polygon();
-        for (int i = 0; i < 24; i++) {                               // a crown of jagged teeth
-            double a = i * Math.PI / 12, r = (i % 2 == 0) ? 10 : 7.6;
-            p.getPoints().addAll(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        p.setFill(new RadialGradient(0, 0, 0.35, 0.3, 0.9, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web("#f4f6fc")), new Stop(1, Color.web("#9097a8"))));
-        p.setStroke(Color.web("#c0153f")); p.setStrokeWidth(2.2);
-        return p;
-    }
+    private Node capShape() { return sprite("boss/queen_cap.png", 28); }
 
     /** Wall bounce for ricochet shots: reflect, spark, and shatter once the bounces are used up. */
     private void bounce(TrashBullet tb) {
@@ -958,10 +985,19 @@ public final class BossFightScreen extends Screen {
                     double sp = phase == Phase.RAGE ? 520 : 430;
                     r.vx = Math.cos(r.ang) * sp; r.vy = Math.sin(r.ang) * sp;
                     r.flying = true;
+                    spark(r.x, r.y, Color.web("#ff7ad8"), 6, 140);
                     app.sfx(Sfx.FULL);
                 }
             } else {
                 r.x += r.vx * tpf; r.y += r.vy * tpf;
+                r.trailT -= tpf;
+                if (r.trailT <= 0) {                                 // a hot-pink motion streak behind it
+                    r.trailT = 0.035;
+                    Rectangle streak = new Rectangle(32, 3, Color.web("#ff7ad8", 0.5));
+                    streak.setX(-16); streak.setY(-1.5);
+                    streak.setRotate(Math.toDegrees(r.ang));
+                    puff(streak, r.x - Math.cos(r.ang) * 32, r.y - Math.sin(r.ang) * 32, 0, 0, 0.22, true, true);
+                }
                 if (r.x < ARENA_X1 - 90 || r.x > ARENA_X2 + 90 || r.y < ARENA_Y1 - 90 || r.y > ARENA_Y2 + 90) {
                     rods.remove(r); arena.getChildren().remove(r.node);
                     continue;
@@ -989,21 +1025,22 @@ public final class BossFightScreen extends Screen {
             if (ok) lanes.add(y);
         }
         for (double y : lanes) {
-            Rectangle warn = new Rectangle(ARENA_X2 - ARENA_X1, 40, Color.web("#8a8a96", 0.28));
+            Rectangle warn = new Rectangle(ARENA_X2 - ARENA_X1, 40, new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+                    new Stop(0, Color.web("#8a8a96", 0.04)), new Stop(0.5, Color.web("#b4b4c4", 0.38)), new Stop(1, Color.web("#8a8a96", 0.04))));
             puff(warn, ARENA_X1, y - 20, 0, 0, 0.85, false, true);
+            Line lane = new Line(0, 0, ARENA_X2 - ARENA_X1, 0);                  // a dashed centre line down the lane
+            lane.setStroke(Color.web("#e0e0ee", 0.5)); lane.setStrokeWidth(2); lane.getStrokeDashArray().addAll(14.0, 10.0);
+            puff(lane, ARENA_X1, y, 0, 0, 0.85, false, true);
             later(0.85, () -> spawnTire(y, speed));
         }
     }
 
     private void spawnTire(double y, double speed) {
-        Circle tire = new Circle(19, Color.web("#1a1a1e"));
-        tire.setStroke(Color.web("#8e8e98")); tire.setStrokeWidth(4);
-        tire.getStrokeDashArray().addAll(6.0, 5.0);                  // ash-gray tread blocks
-        Circle rim = new Circle(10, Color.web("#2e2e36"));
-        rim.setStroke(Color.web("#55555f")); rim.setStrokeWidth(1.5);
-        TrashBullet tb = new TrashBullet(ARENA_X2 - 6, y, -speed, 0, new Group(tire, rim, new Circle(3, Color.web("#7a7a86"))));
+        TrashBullet tb = new TrashBullet(ARENA_X2 - 6, y, -speed, 0, sprite("boss/queen_tire.png", 40));
         tb.hitR = 21; tb.spin = -speed * 2.4;
+        tb.trail = Color.web("#6a6a76", 0.55); tb.trailGap = 0.05;      // dust kicked up behind it
         addBullet(tb);
+        spark(ARENA_X2 - 6, y, Color.web("#8e8e98"), 6, 90);
         app.sfx(Sfx.DUMP);
     }
 
@@ -1014,21 +1051,12 @@ public final class BossFightScreen extends Screen {
             double tx = clamp(pcx + jx, ARENA_X1 + 26, ARENA_X2 - 26), ty = clamp(pcy + jy, ARENA_Y1 + 26, ARENA_Y2 - 26);
             later(i * 0.45, () -> {
                 app.sfx(Sfx.FULL);
-                lob(bossCenterX, bossCenterY - 30, tx, ty, 1.1, 150, batteryNode(), Color.web("#22d8ff", 0.35), () -> sparkPuddle(tx, ty));
+                lob(bossCenterX, bossCenterY - 30, tx, ty, 1.1, 150, batteryNode(), Color.web("#22d8ff", 0.35), () -> sparkPuddle(tx, ty), Color.web("#7aeaff"));
             });
         }
     }
 
-    private Node batteryNode() {
-        Rectangle body = new Rectangle(-10, -13, 20, 26);
-        body.setArcWidth(3); body.setArcHeight(3);
-        body.setFill(Color.web("#2c2e34")); body.setStroke(Color.web("#121316")); body.setStrokeWidth(1.5);
-        Rectangle stripe = new Rectangle(-10, -3, 20, 7);
-        stripe.setFill(Color.web("#f2c230"));
-        Rectangle t1 = new Rectangle(-7, -17, 5, 4), t2 = new Rectangle(2, -17, 5, 4);
-        t1.setFill(Color.web("#9a9aa6")); t2.setFill(Color.web("#f2c230"));
-        return new Group(body, stripe, t1, t2, new Circle(6, 9, 2.2, Color.web("#44e8ff")));   // a leaking drip
-    }
+    private Node batteryNode() { return spriteWH("boss/queen_battery.png", 28, 36); }
 
     private void sparkPuddle(double x, double y) {
         app.sfx(Sfx.DUMP);
@@ -1054,22 +1082,14 @@ public final class BossFightScreen extends Screen {
                     bag.harmless = true; bag.life = 1.2; bag.flicker = true;
                     bag.onExpire = t -> stinkCloud(t.x, t.y);
                     addBullet(bag);
-                });
+                    ringFx(tx, ty, Color.web("#9dff5a"));
+                    spark(tx, ty, Color.web("#7a8a40"), 6, 90);
+                }, Color.web("#9dff5a"));
             });
         }
     }
 
-    private Node bagNode() {
-        Ellipse bag = new Ellipse(0, 0, 15, 17);
-        bag.setFill(new RadialGradient(0, 0, 0.35, 0.3, 0.9, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web("#58623a")), new Stop(1, Color.web("#1c2014"))));
-        bag.setStroke(Color.web("#10130b")); bag.setStrokeWidth(1.5);
-        Circle knot = new Circle(0, -17, 4.5, Color.web("#2a3018"));
-        knot.setStroke(Color.web("#10130b"));
-        Ellipse shine = new Ellipse(-5, -6, 3.5, 5);
-        shine.setFill(Color.web("#8a9660", 0.5));
-        return new Group(bag, knot, shine);
-    }
+    private Node bagNode() { return spriteWH("boss/queen_bag.png", 36, 40); }
 
     private void stinkCloud(double x, double y) {
         app.sfx(Sfx.DUMP);
@@ -1124,7 +1144,7 @@ public final class BossFightScreen extends Screen {
         if (arenaDim != null) { arenaDim.setFill(dimBase); arenaDim.setOpacity(1); arenaBorder.setStroke(borderBase); }
         tint.setFill(Color.web("#7a22d0", 0.24)); tint.setOpacity(1);
         guardMood = 0; heartT = 0;
-        throwT = 1.2; throwTurn = 0; guardShots.clear();
+        throwT = 1.2; guardPauseT = 0; throwTurn = 0; guardShots.clear();
         guardFxList.clear();
         guardFx.getChildren().removeIf(n -> !(n instanceof Circle) && !"minion".equals(n.getUserData()));          // the glows and edge minions stay, hearts go
         for (Circle glow : guardGlow) if (glow != null) glow.setOpacity(0);
@@ -1146,7 +1166,7 @@ public final class BossFightScreen extends Screen {
         playerImg.setRotate(0);
         charge = 0; chargeT = 0; blessingT = 5; blessingsLeft = 1; seed = null;
         boolean queen = def.kind() == BossDef.Kind.QUEEN;
-        chargeBack.setVisible(queen); chargeFill.setVisible(queen);
+        chargeBack.setVisible(queen); chargeFill.setVisible(queen); chargeGloss.setVisible(queen); chargeTicks.setVisible(queen); chargeLabel.setVisible(queen);
     }
 
     private void clearAttacks() {
@@ -1204,9 +1224,9 @@ public final class BossFightScreen extends Screen {
         titleT = TITLE_TIME; quakeT = 0.9;
         throwT = 1.2;                                                // the guards start throwing a moment after she is up
         dimRect.setOpacity(0);
-        arenaDim.setFill(Color.web("#ff9cff", 0.45));               // the hall turns light magenta
-        arenaBorder.setStroke(Color.web("#ff66ff", 0.85));
-        tint.setFill(Color.web("#ff66ff", 0.2));
+        arenaDim.setFill(Color.web("#420420", 0.82));               // the hall turns very deep magenta (Blaze It Dark Magenta)
+        arenaBorder.setStroke(Color.web("#d6249f", 0.85));
+        tint.setFill(Color.web("#420420", 0.25));
         buildBar(PHASE2_HP);
         barFrame.setVisible(true);
         bossLabel.setText("TARNISHED QUEEN BIJOU");
@@ -1247,12 +1267,17 @@ public final class BossFightScreen extends Screen {
             double happyA = dead ? clamp(sinceDeath / 0.6, 0, 1) : 0;
             minionSad[i].setOpacity(dead ? 1 - happyA : guardMood);
             minionHappy[i].setOpacity(happyA);
+            if (guardBump[i] > 0) guardBump[i] = Math.max(0, guardBump[i] - tpf);
+            double wob = Math.sin(guardBump[i] * 70) * 3 * guardBump[i] / 0.25;      // a little wobble when bumped
+            minionSad[i].setTranslateX(wob); minionHappy[i].setTranslateX(wob);
         }
 
         guardShots.removeIf(tb -> !trashBullets.contains(tb));
         if (unhinged && !dead && !retryActive && awakenT <= 0 && windupT <= 0) {
+            if (guardPauseT > 0) guardPauseT -= tpf;
             throwT -= tpf;
-            if (throwT <= 0) {                                           // next guard in the rotation throws
+            if (throwT <= 0 && guardPauseT > 0) throwT = 0.2;      // wait out her wide attack
+            else if (throwT <= 0) {                                           // next guard in the rotation throws
                 throwT += 1.0 / GUARD_THROWS_PER_SEC;
                 guardThrow(GUARD_ORDER[throwTurn++ % GUARD_ORDER.length]);
             }
@@ -1286,12 +1311,32 @@ public final class BossFightScreen extends Screen {
         }
     }
 
+    /** The guards are solid: walk into one and you are stopped (it wobbles, a few sparks fly), but it never hurts. */
+    private void collideGuards(double tpf) {
+        bumpSfxT -= tpf;
+        if (def.kind() != BossDef.Kind.QUEEN || !unhinged || phase == Phase.DEAD || guardMood < 0.3) return;
+        for (int i = 0; i < GUARDS.length; i++) {
+            double dx = playerCx() - GUARDS[i][0], dy = playerCy() - GUARDS[i][1];
+            double d = Math.hypot(dx, dy), min = MINION_R + PLAYER_R;
+            if (d >= min) continue;
+            if (d < 0.001) { dx = 1; dy = 0; d = 1; }
+            playerX = clamp(playerX + dx / d * (min - d), ARENA_X1, ARENA_X2 - PX);
+            playerY = clamp(playerY + dy / d * (min - d), ARENA_Y1, ARENA_Y2 - SH);
+            guardBump[i] = 0.25;
+            if (bumpSfxT <= 0) {
+                bumpSfxT = 0.3;
+                app.sfx(Sfx.CURSOR);
+                spark((playerCx() + GUARDS[i][0]) / 2, (playerCy() + GUARDS[i][1]) / 2, Color.web("#ffb8f0"), 4, 70);
+            }
+        }
+    }
+
     /** Guard i throws what it was guarding, aimed roughly at the Guardian: slow, small, and it fades in before it can hurt. */
     private void guardThrow(int i) {
         double[] g = GUARDS[i];
         double sx = g[0], sy = g[1] - 10;
         double aim = Math.atan2(playerCy() - sy, playerCx() - sx) + (rng.nextDouble() - 0.5) * 0.7;   // they do not really want to hit
-        double speed = 120;
+        double speed = 112;
         TrashBullet tb = new TrashBullet(sx, sy, Math.cos(aim) * speed, Math.sin(aim) * speed, guardItem(i));
         tb.hitR = 14; tb.warn = 0.3; tb.spin = (rng.nextBoolean() ? 1 : -1) * 200;
         addBullet(tb);
@@ -1414,6 +1459,13 @@ public final class BossFightScreen extends Screen {
             o.node.setTranslateY(cy + Math.sin(a) * orbitR * 0.5);
             o.node.setRotate(o.node.getRotate() + 120 * tpf);
             o.node.setVisible(orbitR > 14 && o.type != hiddenType);
+            int side = Math.sin(a) < 0 ? 1 : 2;                      // the far (upper) half of the ring passes behind her, the near half in front
+            if (side != o.side) {
+                o.side = side;
+                var kids = arena.getChildren();
+                kids.remove(o.node);
+                kids.add(side == 1 ? kids.indexOf(bossNormal) : kids.indexOf(bossRage) + 1, o.node);
+            }
         }
     }
 
@@ -1450,10 +1502,10 @@ public final class BossFightScreen extends Screen {
         double wait = 1.0;
         switch (bossPattern % 5) {
             case 0 -> { callout("BANANA PEEL COMBO!"); bananaPeels(3);    wait = 1.5; }
-            case 1 -> { callout("SODA CAN BURST!");    sodaBurst();       wait = 1.6; }
-            case 2 -> { callout("WRAPPER TORNADO!");   wrapperTornado();  wait = 3.8; }
+            case 1 -> { callout("SODA CAN BURST!");    sodaBurst();       wait = 1.6; guardPauseT = 2.0; }
+            case 2 -> { callout("WRAPPER TORNADO!");   wrapperTornado();  wait = 4.0; guardPauseT = 3.4; }
             case 3 -> { callout("CRUSHED CANS!");      canVolley();       wait = 1.6; }
-            default -> { callout("TAKEOUT METEOR!");   takeoutMeteor();   wait = 2.7; }
+            default -> { callout("TAKEOUT METEOR!");   takeoutMeteor();   wait = 3.0; guardPauseT = 3.0; }
         }
         if (bossPattern % 5 != 0) hoho();
         return wait;
@@ -1466,7 +1518,7 @@ public final class BossFightScreen extends Screen {
             double ty = clamp(playerCy() + (i == 0 ? 0 : (rng.nextDouble() - 0.5) * 190), ARENA_Y1 + 24, ARENA_Y2 - 24);
             later(i * 0.3, () -> {
                 app.sfx(Sfx.FULL);
-                lob(bossCenterX, bossCenterY - 20, tx, ty, 0.9, 110, bananaPeelNode(), Color.web("#f5d92a", 0.35), () -> dropPeel(tx, ty));
+                lob(bossCenterX, bossCenterY - 20, tx, ty, 0.9, 110, bananaPeelNode(), Color.web("#f5d92a", 0.35), () -> dropPeel(tx, ty), Color.web("#f5d92a"));
             });
         }
     }
@@ -1485,6 +1537,8 @@ public final class BossFightScreen extends Screen {
             Peel p = it.next();
             p.life -= tpf;
             if (p.life < 1) p.node.setOpacity(Math.max(0, p.life));
+            double pulse = 1 + 0.07 * Math.sin(p.life * 6);
+            p.node.setScaleX(pulse); p.node.setScaleY(pulse);
             boolean stepped = slideT <= 0 && slowT <= 0 && Math.hypot(p.x - playerCx(), p.y - (playerY + SH - 8)) < 20;
             if (p.life <= 0 || stepped) {
                 arena.getChildren().remove(p.node);
@@ -1504,14 +1558,15 @@ public final class BossFightScreen extends Screen {
         spark(playerCx(), playerCy(), AURA, 8, 110);
         callout("SLOWED!");
         hoho();
-        for (int i = 0; i < 8; i++) later(0.35 + i * 0.14, () -> fan(1, 0, 330));
+        for (int i = 0; i < 6; i++) later(0.35 + i * 0.18, () -> fan(1, 0, 300));
     }
 
     // ---- Soda Can Burst: she crushes a glowing purple can, spraying a cone of fizzy liquid and aluminum shrapnel ----
     private void sodaBurst() {
-        double base = Math.atan2(playerCy() - bossCenterY, playerCx() - bossCenterX), half = 0.45;
+        double base = Math.atan2(playerCy() - bossCenterY, playerCx() - bossCenterX), half = 0.36;
         Polygon cone = new Polygon(0, 0, Math.cos(base - half) * 520, Math.sin(base - half) * 520, Math.cos(base + half) * 520, Math.sin(base + half) * 520);
-        cone.setFill(Color.web("#b455ff", 0.2)); cone.setStroke(Color.web("#e0a0ff", 0.6)); cone.setStrokeWidth(2);
+        cone.setFill(new javafx.scene.paint.LinearGradient(0, 0, Math.cos(base) * 520, Math.sin(base) * 520, false, CycleMethod.NO_CYCLE,
+                new Stop(0, Color.web("#b455ff", 0.4)), new Stop(1, Color.web("#b455ff", 0.07)))); cone.setStroke(Color.web("#e0a0ff", 0.6)); cone.setStrokeWidth(2);
         puff(cone, bossCenterX, bossCenterY, 0, 0, 1.1, false, true);
         Node can = sodaCanNode();
         can.setTranslateX(bossCenterX); can.setTranslateY(bossCenterY - 40);
@@ -1524,7 +1579,7 @@ public final class BossFightScreen extends Screen {
             double x = bossCenterX, y = bossCenterY - 20;
             spark(x, y, AURA, 10, 160);
             puff(sprite("boss/soda_burst.png", 140), x, y, 0, 0, 0.4, false, false);
-            for (int i = 0; i < 15; i++) {
+            for (int i = 0; i < 11; i++) {
                 double ang = base + (rng.nextDouble() - 0.5) * 2 * half;
                 boolean metal = i % 3 == 0;
                 double sp = metal ? 280 + rng.nextDouble() * 100 : 160 + rng.nextDouble() * 120;
@@ -1542,14 +1597,16 @@ public final class BossFightScreen extends Screen {
         hiddenType = 1;
         orbitSpeed = 6;
         double step = 0.12, dir = rng.nextBoolean() ? 1 : -1, start = rng.nextDouble() * Math.PI * 2;
-        int shots = 18;
+        int shots = 14;
         for (int i = 0; i < shots; i++) {
             int k = i;
+            if (i % 7 >= 5) continue;                                     // a short pause in the spiral: a lane to slip through
             later(0.7 + i * step, () -> {
                 for (int arm = 0; arm < 2; arm++) {
                     double ang = start + dir * k * step * 2.6 + arm * Math.PI, sp = 140 + k * 1.5;
                     TrashBullet tb = new TrashBullet(bossCenterX, bossCenterY, Math.cos(ang) * sp, Math.sin(ang) * sp, wrapperNode());
                     tb.hitR = 10; tb.spin = 300;
+                    tb.trail = Color.web("#b455ff", 0.4); tb.trailGap = 0.09;
                     addBullet(tb);
                 }
             });
@@ -1560,7 +1617,7 @@ public final class BossFightScreen extends Screen {
 
     // ---- Crushed cans in aimed fans, plus apple cores that splat into purple puddles ----
     private void canVolley() {
-        for (int r = 0; r < 3; r++) later(r * 0.5, () -> fan(5, 0.26, 300));
+        for (int r = 0; r < 2; r++) later(r * 0.6, () -> fan(5, 0.28, 270));
         for (int i = 0; i < 2; i++) {
             double tx = clamp(playerCx() + (i == 0 ? 0 : (rng.nextDouble() - 0.5) * 240), ARENA_X1 + 24, ARENA_X2 - 24);
             double ty = clamp(playerCy() + (i == 0 ? 0 : (rng.nextDouble() - 0.5) * 160), ARENA_Y1 + 24, ARENA_Y2 - 24);
@@ -1568,7 +1625,7 @@ public final class BossFightScreen extends Screen {
                 app.sfx(Sfx.DUMP);
                 ringFx(tx, ty, Color.web("#c070ff"));
                 addPuddle(tx, ty, Color.web("#8a3fc0"));
-            }));
+            }, Color.web("#c070ff")));
         }
     }
 
@@ -1578,6 +1635,7 @@ public final class BossFightScreen extends Screen {
             double ang = base + (i - (n - 1) / 2.0) * spread;
             TrashBullet tb = new TrashBullet(bossCenterX, bossCenterY, Math.cos(ang) * speed, Math.sin(ang) * speed, canNode());
             tb.hitR = 12; tb.spin = 540;
+            tb.trail = Color.web("#b455ff", 0.45); tb.trailGap = 0.08;
             addBullet(tb);
         }
     }
@@ -1591,7 +1649,7 @@ public final class BossFightScreen extends Screen {
         meteorBall.setTranslateX(bossCenterX); meteorBall.setTranslateY(bossCenterY - 130);
         arena.getChildren().add(meteorBall);
         meteorX = playerCx(); meteorY = playerCy(); meteorT = 0;
-        Circle ret = new Circle(0, 0, 85, Color.web("#b455ff", 0.16));
+        Circle ret = new Circle(0, 0, 72, Color.web("#b455ff", 0.16));
         ret.setStroke(Color.web("#e0a0ff", 0.8)); ret.setStrokeWidth(3);
         ret.getStrokeDashArray().addAll(12.0, 8.0);
         ret.setMouseTransparent(true);
@@ -1620,12 +1678,13 @@ public final class BossFightScreen extends Screen {
             meteorBall = null;
             double tx = meteorX, ty = meteorY;
             arena.getChildren().remove(ball);
-            lob(ball.getTranslateX(), ball.getTranslateY(), tx, ty, 0.8, 150, ball, Color.web("#8a3fc0", 0.4), () -> meteorSlam(tx, ty));
+            lob(ball.getTranslateX(), ball.getTranslateY(), tx, ty, 0.8, 150, ball, Color.web("#8a3fc0", 0.4), () -> meteorSlam(tx, ty), Color.web("#e0a0ff"));
         }
     }
 
     private void meteorSlam(double x, double y) {
         app.sfx(Sfx.DUMP);
+        quakeT = Math.max(quakeT, 0.25);                              // the slam shakes the screen
         arena.getChildren().remove(meteorReticle);
         meteorReticle = null;
         orbitTarget = ORBIT_R;
@@ -1633,9 +1692,9 @@ public final class BossFightScreen extends Screen {
         ringFx(x, y, AURA);
         spark(x, y, AURA, 16, 220);
         addPuddle(x, y, Color.web("#8a3fc0"));
-        if (invincible <= 0 && Math.hypot(playerCx() - x, playerCy() - y) < 85) hitPlayer();
-        for (int i = 0; i < 14; i++) {
-            double ang = i * 2 * Math.PI / 14;
+        if (invincible <= 0 && Math.hypot(playerCx() - x, playerCy() - y) < 72) hitPlayer();
+        for (int i = 0; i < 10; i++) {
+            double ang = i * 2 * Math.PI / 10;
             Node n = i % 3 == 0 ? canNode() : i % 3 == 1 ? wrapperNode() : coreNode();
             TrashBullet tb = new TrashBullet(x, y, Math.cos(ang) * 210, Math.sin(ang) * 210, n);
             tb.hitR = 11; tb.life = 1.1; tb.spin = 360;
@@ -1660,8 +1719,17 @@ public final class BossFightScreen extends Screen {
             charge = Math.min(OVERCHARGE_FILL, charge + tpf);
             if (charge >= OVERCHARGE_FILL) { chargeT = OVERCHARGE_TIME; callout("SPIRIT OVERCHARGE!"); app.sfx(Sfx.MISSION); }
         }
-        chargeFill.setWidth(100 * (chargeT > 0 ? chargeT / OVERCHARGE_TIME : charge / OVERCHARGE_FILL));
-        chargeFill.setFill(chargeT > 0 ? Color.web("#ffe27a") : Color.web("#7fe8d0"));
+        double frac = chargeT > 0 ? chargeT / OVERCHARGE_TIME : charge / OVERCHARGE_FILL;
+        double beat = 0.5 + 0.5 * Math.sin(System.nanoTime() * 1e-9 * 10);
+        chargeFill.setWidth(BAR_W * frac);
+        chargeGloss.setWidth(Math.max(0, BAR_W * frac - 2));
+        chargeFill.setFill(chargeT > 0 ? CHARGE_LIVE : CHARGE_IDLE);
+        chargeLabel.setText(chargeT > 0 ? "OVERCHARGE" : "SPIRIT");
+        chargeLabel.setFill(chargeT > 0 ? Color.web("#ffe27a") : Color.web("#9ff3e0"));
+        chargeBack.setStroke(chargeT > 0 ? Color.web("#ffd84a", 0.95) : Color.web("#7fe8d0", 0.85));
+        if (chargeT > 0) { chargeGlow.setColor(Color.web("#ffd84a")); chargeGlow.setRadius(8 + 8 * beat); chargeBack.setEffect(chargeGlow); }
+        else if (frac > 0.85) { chargeGlow.setColor(Color.web("#7fe8d0")); chargeGlow.setRadius(5 + 6 * beat); chargeBack.setEffect(chargeGlow); }   // nearly ready: the bar pulses
+        else chargeBack.setEffect(null);
 
         if (seed == null) {
             if (playerHP > 0 && playerHP < MAX_PLAYER_HP && blessingsLeft > 0 && awakenT <= 0) {
@@ -1722,6 +1790,14 @@ public final class BossFightScreen extends Screen {
         return v;
     }
 
+    /** A non-square pixel sprite centred on (0, 0). */
+    private static ImageView spriteWH(String name, double w, double h) {
+        ImageView v = Sprites.view(name);
+        v.setFitWidth(w); v.setFitHeight(h);
+        v.setX(-w / 2); v.setY(-h / 2);
+        return v;
+    }
+
     private static Node canNode() { return sprite("boss/trash_can.png", 36); }
 
     private static Node wrapperNode() { return sprite("boss/trash_wrapper.png", 36); }
@@ -1762,14 +1838,14 @@ public final class BossFightScreen extends Screen {
             tb.life -= tpf;
             if (tb.warn > 0) tb.warn -= tpf;
             double op = tb.warn > 0 ? 0.3 : 1;
-            if (tb.flicker) op *= 0.55 + 0.45 * Math.abs(Math.sin(tb.life * 22));
+            if (tb.flicker) op *= 0.55 + 0.45 * Math.abs(Math.sin(tb.life * (tb.persist ? 22 : 22 + 26 * clamp(1 - tb.life / 1.2, 0, 1))));   // a fuse blinks faster as it runs out
             if (tb.persist && tb.life < 0.6) op *= Math.max(0, tb.life / 0.6);
             tb.node.setOpacity(op);
             if (tb.spin != 0) tb.node.setRotate(tb.node.getRotate() + tb.spin * tpf);
             if (tb.breathe > 0) { double sc = 1 + 0.06 * Math.sin(tb.life * 4); tb.node.setScaleX(sc); tb.node.setScaleY(sc); }
             if (tb.trail != null) {
                 tb.trailT -= tpf;
-                if (tb.trailT <= 0) { tb.trailT = 0.04; puff(blob(4, tb.trail), tb.x, tb.y, 0, 0, 0.35, true, true); }
+                if (tb.trailT <= 0) { tb.trailT = tb.trailGap; puff(blob(4, tb.trail), tb.x, tb.y, 0, 0, 0.35, true, true); }
             }
             boolean out = !tb.ricochet && (tb.x < ARENA_X1 || tb.x > ARENA_X2 || tb.y < ARENA_Y1 || tb.y > ARENA_Y2);
             if (tb.life <= 0 || out) dead.add(tb);
@@ -1794,6 +1870,17 @@ public final class BossFightScreen extends Screen {
 
         if (invincible > 0) return;
         double pcx = playerCx(), pcy = playerCy();
+        if (def.kind() == BossDef.Kind.QUEEN && awakenT <= 0 && windupT <= 0) {      // touching Queen Bijou herself hurts, and shoves the Guardian back
+            double bx = pcx - bossCenterX, by = pcy - bossCenterY, bd = Math.hypot(bx, by);
+            if (bd < def.hitRadius() * 0.7 + PLAYER_R) {
+                if (bd < 0.001) { bx = -1; by = 0; bd = 1; }
+                playerX = clamp(playerX + bx / bd * 34, ARENA_X1, ARENA_X2 - PX);
+                playerY = clamp(playerY + by / bd * 34, ARENA_Y1, ARENA_Y2 - SH);
+                spark(pcx, pcy, Color.web("#ff8fd0"), 6, 120);
+                hitPlayer();
+                return;
+            }
+        }
         Iterator<TrashBullet> ti = trashBullets.iterator();
         while (ti.hasNext()) {
             TrashBullet tb = ti.next();
