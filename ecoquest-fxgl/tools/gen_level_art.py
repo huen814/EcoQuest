@@ -511,8 +511,6 @@ def backdrop_river():
     factory(d, 248, 66, 34, 18, 3)
     factory(d, 300, 66, 44, 22, 4)
     d.line([(130, 46), (190, 46)], fill=hx("#6a5a8a"))
-    pipe_leak(d, 108, 69)
-    pipe_leak(d, 214, 69)
     barrels(d, 52, 71)
     barrels(d, 286, 71)
     for x0, x1 in ((0, 46), (150, 210), (284, 360)):

@@ -933,9 +933,10 @@ public final class PlayScreen extends Screen implements SessionListener {
                 treeImg.setImage(Sprites.get("world/tree.png"));
             }
             double sc = 0.55 + 0.45 * g;
+            double h = treeImg.getImage().getHeight();   // the grown tree is taller than a tile: lift it so the trunk stays on the spot
             treeImg.setScaleX(sc);
             treeImg.setScaleY(sc);
-            treeImg.setTranslateY((1 - sc) * PX / 2.0);
+            treeImg.setTranslateY((1 - sc) * h / 2.0 - (h - PX));
         }
     }
 }

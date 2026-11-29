@@ -160,10 +160,14 @@ def world_sprites():
     bubbles(d, 8, 8, 3.2)
     save("world/sapling.png", im)
 
-    im, d = canvas()  # tree: big teal bubble canopy like the forest in the reference
-    d.ellipse([2, 14, 13, 15], fill=(60, 40, 90, 55))
-    rect(d, 7, 10, 8, 14, hx("#9a7aa6"), hx("#5a4470"))
-    bubbles(d, 8, 6, 6.2)
+    im, d = canvas(16, 24)  # tree: tall (48x72) so the big teal canopy is never clipped; PlayScreen lifts it so the trunk stands on the tile
+    d.ellipse([2, 21, 13, 23], fill=(60, 40, 90, 55))
+    rect(d, 7, 14, 8, 22, hx("#9a7aa6"), hx("#5a4470"))
+    d.line([(7, 20), (5, 21)], fill=hx("#5a4470")); d.line([(8, 20), (10, 21)], fill=hx("#5a4470"))   # root flare
+    d.line([(7, 16), (5, 13)], fill=hx("#5a4470")); d.line([(8, 17), (10, 14)], fill=hx("#5a4470"))   # branches
+    bubbles(d, 4.5, 12, 2.6, (hx("#52c2c6"), hx("#3aa5ae"), hx("#b4f4f0")))                          # lower side tufts
+    bubbles(d, 11.5, 12, 2.6, (hx("#52c2c6"), hx("#3aa5ae"), hx("#b4f4f0")))
+    bubbles(d, 8, 9.5, 4.9)
     save("world/tree.png", im)
 
     im, d = canvas(48, 32)  # truck: 3 tiles wide x 2 tall, covers the whole road (both lanes)

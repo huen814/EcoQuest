@@ -46,7 +46,7 @@ public final class MapView {
                 switch (tile) {
                     case ROAD -> v = Sprites.view("tiles/" + pre + "road_" + scene + edge(r, TileMap.ROAD_TOP, TileMap.ROAD_BOTTOM) + ".png");
                     case WATER -> {
-                        v = Sprites.view("tiles/water_" + scene + edge(r, TileMap.RIVER_TOP, TileMap.RIVER_BOTTOM) + "_0.png");
+                        v = Sprites.view("tiles/water_" + waterScene() + edge(r, TileMap.RIVER_TOP, TileMap.RIVER_BOTTOM) + "_0.png");
                         water.add(v);
                         waterRows.add(r);
                     }
@@ -62,6 +62,9 @@ public final class MapView {
         update(0);
     }
 
+    /** The park has no bank-edge water tiles of its own (Zen Garden's river), so it borrows the river's. */
+    private String waterScene() { return "park".equals(scene) ? "river" : scene; }
+
     private String edge(int row, int top, int bottom) {
         if (!EDGED.contains(scene)) return "";
         return row == top ? "_top" : row == bottom ? "_bot" : "";
@@ -76,7 +79,7 @@ public final class MapView {
             frame = f;
             for (int i = 0; i < water.size(); i++) {
                 String e = edge(waterRows.get(i), TileMap.RIVER_TOP, TileMap.RIVER_BOTTOM);
-                water.get(i).setImage(Sprites.get("tiles/water_" + scene + e + "_" + f + ".png"));
+                water.get(i).setImage(Sprites.get("tiles/water_" + waterScene() + e + "_" + f + ".png"));
             }
         }
         boat.setVisible(map.river() && !map.boatBoarded);
