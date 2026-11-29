@@ -35,9 +35,9 @@ public final class VictoryScreen extends Screen {
         super(app);
 
         root.getChildren().add(Sprites.view("backdrop/palace_clean.png"));
-        var sun = StoryFx.glow(240, Color.web("#fff3b0", 0.7));
-        sun.setTranslateX(Ui.W - 110);
-        sun.setTranslateY(40);
+        var sun = StoryFx.glow(240, Color.web("#ffb070", 0.55));
+        sun.setTranslateX(612);
+        sun.setTranslateY(297);
         bloom.getChildren().addAll(Sprites.view("backdrop/meadow.png"), sun);
         bloom.setOpacity(0);
         root.getChildren().add(bloom);
@@ -146,7 +146,13 @@ public final class VictoryScreen extends Screen {
         if (box.page() != before) {
             // the reunion: a burst of hearts between the siblings
             if (box.page() == 1) fx.burst(Ui.W / 2.0, FEET - 36, 26, () -> StoryFx.heart(5 + rng.nextInt(4), Color.web("#ff8fb8")), 200, 1.4, -30);
-            if (box.page() == 2) { bloomT = 0; firework(Ui.W / 2.0 - 150, 120); firework(Ui.W / 2.0 + 150, 120); }
+            if (box.page() == 2) {
+                bloomT = 0;
+                StoryFx.face(playerImg, 2);
+                StoryFx.face(friendImg, 2);
+                firework(Ui.W / 2.0 - 150, 120);
+                firework(Ui.W / 2.0 + 150, 120);
+            }
         }
         if (done) app.showMainMenu();
     }

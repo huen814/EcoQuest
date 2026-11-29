@@ -78,7 +78,7 @@ public final class GroveCutsceneScreen extends Screen {
         super(app);
         this.next = next;
 
-        portalWorld.getChildren().add(StoryFx.scene("city"));
+        portalWorld.getChildren().add(StoryFx.scene("city", "sky_dusk"));
         portalWorld.getChildren().add(StoryFx.vignette(Color.web("#1e0f30", 0.35)));
         portal.getChildren().add(portalSprite);
         portal.setTranslateX(540);

@@ -61,6 +61,26 @@ public final class StoryFx {
         return g;
     }
 
+    /** The same static art as the level itself: its backdrop, grass, and the two road rows with their kerbs. */
+    public static Group levelScene(String name) {
+        boolean own = "river".equals(name) || "city".equals(name);
+        String pre = own ? "play_" : "";
+        Group g = new Group();
+        g.getChildren().add(Sprites.view("backdrop/" + ("city".equals(name) ? "play_" : "") + name + ".png"));
+        for (int c = 0; c < TileMap.COLS; c++) {
+            for (int r = 3; r < TileMap.ROWS; r++) {
+                String tex = r == TileMap.ROAD_TOP ? "tiles/" + pre + "road_" + name + "_top.png"
+                        : r == TileMap.ROAD_BOTTOM ? "tiles/" + pre + "road_" + name + "_bot.png"
+                        : "tiles/" + pre + "ground_" + name + "_" + (((c * 7 + r * 13) % 5 == 0) ? "b" : "a") + ".png";
+                ImageView v = Sprites.view(tex);
+                v.setLayoutX(c * PX);
+                v.setLayoutY(r * PX);
+                g.getChildren().add(v);
+            }
+        }
+        return g;
+    }
+
     /** True on the tarmac and its verge in mountain_road.png (world y), where cracks look like tarmac; everywhere else they look like split earth. */
     public static boolean onRoad(double y) { return y >= 250 && y <= 382; }
 
@@ -148,8 +168,18 @@ public final class StoryFx {
 
     /** Puts a 48x72 sprite frame (facing down) on the ground at (centerX, feetY), scaled up. */
     public static void stand(ImageView iv, double centerX, double feetY, double scale) {
+        stand(iv, centerX, feetY, scale, 0);
+    }
+
+    /** Turns a character sheet's idle frame to a facing: 0 down, 1 left, 2 right, 3 up. */
+    public static void face(ImageView iv, int row) {
+        iv.setViewport(new Rectangle2D(0, row * 72, PX, 72));
+    }
+
+    /** Same, standing in the given facing row of the sheet. */
+    public static void stand(ImageView iv, double centerX, double feetY, double scale, int row) {
         iv.setSmooth(false);
-        iv.setViewport(new Rectangle2D(0, 0, PX, 72));
+        iv.setViewport(new Rectangle2D(0, row * 72, PX, 72));
         iv.setFitWidth(PX * scale);
         iv.setFitHeight(72 * scale);
         iv.setLayoutX(centerX - PX * scale / 2);

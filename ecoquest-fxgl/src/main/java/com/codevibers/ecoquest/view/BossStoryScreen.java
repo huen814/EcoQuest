@@ -58,7 +58,7 @@ public final class BossStoryScreen extends Screen {
         this.erupted = !(mound && showBoss) || pages.size() <= ERUPT_PAGE;
 
         Node arena = def.kind() == BossDef.Kind.CHASE && def.backdrop().startsWith("scene:")
-                ? StoryFx.mountainRoad(def.backdrop().substring("scene:".length()))   // after the chase: same mountain road, skyline unchanged
+                ? StoryFx.mountainRoad("city_far")   // after the chase: the chase's own mountain road and distant city
                 : def.backdrop().startsWith("scene:")
                 ? StoryFx.scene(def.backdrop().substring("scene:".length()))
                 : Sprites.view(def.backdrop());

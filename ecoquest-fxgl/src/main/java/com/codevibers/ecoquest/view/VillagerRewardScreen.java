@@ -34,8 +34,8 @@ public final class VillagerRewardScreen extends Screen {
         this.levelIndex = levelIndex;
         this.isFinal = (levelIndex >= 9);
 
-        // Full scene for the level just cleaned (skyline + ground + road), warm light, soft vignette.
-        root.getChildren().add(StoryFx.scene(sceneFor(levelIndex)));
+        // The level just cleaned, drawn with the same art as the level itself, warm light, soft vignette.
+        root.getChildren().add(StoryFx.levelScene(sceneFor(levelIndex)));
         var sun = StoryFx.glow(220, Color.web("#fff3b0", 0.55));
         sun.setTranslateX(Ui.W - 110);
         sun.setTranslateY(36);
