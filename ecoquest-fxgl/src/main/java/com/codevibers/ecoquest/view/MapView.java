@@ -17,7 +17,7 @@ import javafx.scene.image.ImageView;
 public final class MapView {
     private static final int PX = Sprites.PX;
     /** Scenes whose road and river tiles come in edge variants (kerb or bank on the outer rows). */
-    private static final Set<String> EDGED = Set.of("house", "park", "river");
+    private static final Set<String> EDGED = Set.of("house", "park", "river", "ind", "market", "beach", "dump", "arctic", "jungle", "city");
 
     private final TileMap map;
     private final Group root = new Group();
@@ -25,6 +25,8 @@ public final class MapView {
     private final List<Integer> waterRows = new ArrayList<>();
     private final ImageView boat = Sprites.view("world/boat.png");
     private final String scene;
+    /** The river and city levels draw their own copy of the grass and road (and the city its backdrop); the boss and story scenes keep the original art. */
+    private final String pre;
     private double t;
     private int frame;
 
@@ -35,20 +37,21 @@ public final class MapView {
         this.map = map;
         if (boatImage != null) boat.setImage(boatImage);
         this.scene = scene;
-        root.getChildren().add(Sprites.view("backdrop/" + scene + ".png"));
+        this.pre = ("river".equals(scene) || "city".equals(scene)) ? "play_" : "";
+        root.getChildren().add(Sprites.view("backdrop/" + ("city".equals(scene) ? "play_" : "") + scene + ".png"));
         for (int c = 0; c < TileMap.COLS; c++) {
             for (int r = 3; r < TileMap.ROWS; r++) {
                 ImageView v;
                 Tile tile = map.at(c, r);
                 switch (tile) {
-                    case ROAD -> v = Sprites.view("tiles/road_" + scene + edge(r, TileMap.ROAD_TOP, TileMap.ROAD_BOTTOM) + ".png");
+                    case ROAD -> v = Sprites.view("tiles/" + pre + "road_" + scene + edge(r, TileMap.ROAD_TOP, TileMap.ROAD_BOTTOM) + ".png");
                     case WATER -> {
                         v = Sprites.view("tiles/water_" + scene + edge(r, TileMap.RIVER_TOP, TileMap.RIVER_BOTTOM) + "_0.png");
                         water.add(v);
                         waterRows.add(r);
                     }
                     case BRIDGE -> v = Sprites.view("tiles/bridge_" + scene + ".png");
-                    default -> v = Sprites.view("tiles/ground_" + scene + "_" + (((c * 7 + r * 13) % 5 == 0) ? "b" : "a") + ".png");
+                    default -> v = Sprites.view("tiles/" + pre + "ground_" + scene + "_" + (((c * 7 + r * 13) % 5 == 0) ? "b" : "a") + ".png");
                 }
                 v.setLayoutX(c * PX);
                 v.setLayoutY(r * PX);

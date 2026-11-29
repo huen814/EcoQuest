@@ -233,18 +233,18 @@ def backdrop_house():
         home(d, x, base, w, h, wall, roof, kind)
     for x in (6, 100, 148, 242, 332):
         bush(d, x + 2, 61, 4, (hx("#6ed39a"), hx("#3a9a6e"), hx("#b8f4d0")))
-    gaps = [(x + w // 2 - 7, x + w // 2 + 9) for x, _, w, _, _, _, _ in specs]
+    gaps = [(x + w // 2 - 8, x + w // 2 + 9) for x, _, w, _, _, _, _ in specs]
     edges = [0] + [v for g in gaps for v in g] + [W]
     for i in range(0, len(edges), 2):
         if edges[i + 1] - edges[i] > 4:
             fence(d, edges[i] + 1, edges[i + 1] - 1, 69)
     for (g0, g1), (x, base, w, h, _, _, _) in zip(gaps, specs):  # front walks, so every door is reachable
-        cx = x + w // 2 + 1
-        d.rectangle([cx - 3, base + 2, cx + 4, 71], fill=hx("#e4d8dc"))
-        d.line([(cx - 3, base + 2), (cx - 3, 71)], fill=hx("#cfc4d4"))
-        d.line([(cx + 4, base + 2), (cx + 4, 71)], fill=hx("#cfc4d4"))
+        dx = x + w // 2 - 2  # same column as the house door (dx-1..dx+5, brown dx..dx+4)
+        d.rectangle([dx - 1, base + 2, dx + 5, 71], fill=hx("#e4d8dc"))
+        d.line([(dx - 1, base + 2), (dx - 1, 71)], fill=hx("#cfc4d4"))
+        d.line([(dx + 5, base + 2), (dx + 5, 71)], fill=hx("#cfc4d4"))
         for yy in range(base + 4, 71, 3):
-            d.line([(cx - 2, yy), (cx + 3, yy)], fill=hx("#cfc4d4"))
+            d.line([(dx, yy), (dx + 4, yy)], fill=hx("#cfc4d4"))
         for gx in (g0, g1 - 1):
             d.rectangle([gx - 1, 64, gx, 70], fill=hx("#fbf9ff"), outline=hx("#9a8cb8"))
     mailbox(d, 82, 69)
@@ -321,6 +321,57 @@ def sign(d, x, y):
     d.point((x + 8, y - 11), fill=hx("#c49aa0"))
 
 
+def gazebo(d, x, y, w=30):
+    OL = hx("#5a4470")
+    d.rectangle([x + 2, y - 2, x + w - 2, y], fill=hx("#e8dcc8"), outline=OL)
+    d.rectangle([x + 4, y - 7, x + w - 4, y - 4], fill=hx("#f6e0e0"))
+    for px_ in (x + 4, x + w - 6):
+        d.rectangle([px_, y - 17, px_ + 1, y - 2], fill=hx("#fbf9ff"), outline=OL)
+    for rx in range(x + 7, x + w - 6, 3):
+        d.line([(rx, y - 8), (rx, y - 4)], fill=hx("#cfc6e4"))
+    d.line([(x + 5, y - 8), (x + w - 5, y - 8)], fill=hx("#cfc6e4"))
+    d.rectangle([x + w // 2 - 4, y - 7, x + w // 2 + 4, y - 5], fill=hx("#d9a08a"), outline=OL)
+    d.polygon([(x - 3, y - 16), (x + w // 2, y - 27), (x + w + 3, y - 16)], fill=OL)
+    d.polygon([(x - 2, y - 17), (x + w // 2, y - 26), (x + w + 2, y - 17)], fill=hx("#e8808a"))
+    for rx in range(x + 1, x + w, 5):
+        d.line([(rx, y - 17), (x + w // 2, y - 25)], fill=hx("#f4a0aa"))
+    for sx in range(x - 1, x + w + 2, 4):
+        d.ellipse([sx, y - 18, sx + 3, y - 15], fill=hx("#c8586a"))
+    d.ellipse([x + w // 2 - 1, y - 29, x + w // 2 + 1, y - 27], fill=hx("#ffe28a"), outline=OL)
+
+
+def picnic(d, x, y):
+    OL = hx("#5a4470")
+    d.polygon([(x, y), (x + 3, y - 4), (x + 17, y - 4), (x + 20, y)], fill=hx("#fbf9ff"), outline=OL)
+    for i in range(0, 5):
+        d.rectangle([x + 3 + i * 3, y - 4, x + 4 + i * 3, y - 1], fill=hx("#f4a0aa"))
+    d.rectangle([x + 6, y - 8, x + 12, y - 4], fill=hx("#d9a08a"), outline=OL)
+    d.line([(x + 6, y - 8), (x + 12, y - 8)], fill=hx("#f6d4b8"))
+    d.arc([x + 6, y - 12, x + 12, y - 5], 180, 360, fill=OL)
+
+
+def slide(d, x, y):
+    OL = hx("#5a4470")
+    d.rectangle([x, y - 14, x + 1, y], fill=OL)
+    d.rectangle([x + 6, y - 14, x + 7, y], fill=OL)
+    for ry in range(y - 11, y - 1, 3):
+        d.line([(x, ry), (x + 7, ry)], fill=hx("#e8808a"))
+    d.rectangle([x - 1, y - 16, x + 8, y - 14], fill=hx("#ffd86a"), outline=OL)
+    d.polygon([(x + 8, y - 14), (x + 11, y - 14), (x + 20, y - 1), (x + 16, y - 1)], fill=hx("#8fd0e8"), outline=OL)
+    d.line([(x + 10, y - 13), (x + 17, y - 3)], fill=hx("#d8f0ff"))
+
+
+def bird(d, x, y):
+    d.line([(x - 2, y), (x, y + 1)], fill=hx("#6a5a8a"))
+    d.line([(x, y + 1), (x + 2, y)], fill=hx("#6a5a8a"))
+
+
+def butterfly(d, x, y, c):
+    d.point((x - 1, y), fill=hx(c)); d.point((x + 1, y), fill=hx(c))
+    d.point((x - 1, y - 1), fill=hx("#ffffff")); d.point((x + 1, y - 1), fill=hx("#ffffff"))
+    d.point((x, y), fill=hx("#6a5a8a"))
+
+
 def backdrop_park():
     W, H = 360, 72
     im, px, d = new(W, H)
@@ -339,24 +390,32 @@ def backdrop_park():
         bush(d, x, 50, 5, (hx("#6ed39a"), hx("#3a9a6e"), hx("#b8f4d0")))
     d.rectangle([0, 52, W, 72], fill=hx("#cdf0d0"))
     noise(px, W, H, hx("#cdf0d0"), 6, 180, y0=52)
-    for sx, sy in ((62, 66), (118, 69), (240, 68), (312, 66)):
+    for sx, sy in ((72, 68), (242, 68), (330, 66)):
         stump(d, sx, sy)
     bench(d, 24, 69)
-    bench(d, 272, 69)
+    bench(d, 268, 69)
     pond(d, 94, 56, 40, 12)
     swings(d, 214, 70)
     sign(d, 3, 70)
-    for bx, bw in ((148, 18), (176, 14)):  # flowerbeds
+    gazebo(d, 148, 70)
+    picnic(d, 44, 69)
+    slide(d, 292, 70)
+    for bx_, by_ in ((130, 20), (142, 25), (212, 14), (225, 19), (60, 26)):
+        bird(d, bx_, by_)
+    butterfly(d, 90, 60, "#ff9ec8")
+    butterfly(d, 236, 58, "#ffe28a")
+    butterfly(d, 118, 66, "#c8a8ff")
+    for bx, bw in ((186, 14), (204, 10)):  # flowerbeds
         d.rectangle([bx, 64, bx + bw, 68], fill=hx("#b8926a"), outline=hx("#5a4470"))
         d.line([(bx + 1, 65), (bx + bw - 1, 65)], fill=hx("#d8b890"))
         for fx in range(bx + 2, bx + bw - 1, 3):
             d.point((fx, 66), fill=hx("#ff9ec8" if fx % 2 else "#fff2a8"))
             d.point((fx, 67), fill=hx("#4cae6a"))
-    for x, y in ((40, 66), (84, 68), (178, 61), (284, 66), (342, 68)):  # saplings: the replanting job ahead
+    for x, y in ((84, 66), (140, 68), (200, 63), (262, 63), (346, 66)):  # saplings: the replanting job ahead
         d.line([(x, y), (x, y - 4)], fill=hx("#8a6a7a"))
         d.ellipse([x - 2, y - 7, x + 2, y - 3], fill=hx("#6ed39a"), outline=hx("#3a9a6e"))
     lamp(d, 12, 70)
-    lamp(d, 346, 70)
+    lamp(d, 354, 70)
     for x in (80, 144, 218, 258, 296):
         flowers(d, x, 70, 6, x)
     return im
@@ -487,6 +546,10 @@ def ground(sc, base_hex, variant, seed):
                 if rnd.random() < .6:
                     px[mx + dx, my + dy] = shade(base, 1.05)
     blades(px, rnd, base, 7)
+    if sc == "park" and variant == "a":  # clover patch
+        for ox, oy in ((14, 14), (15, 14), (14, 15), (15, 13), (8, 5), (9, 5), (9, 6)):
+            px[ox, oy] = shade(base, .78)
+        px[15, 14] = hx("#8fd8a0"); px[9, 5] = hx("#8fd8a0")
     if variant == "b":
         spots = [(5, 6, "#ffc2dc"), (16, 15, "#fff2a8"), (18, 5, "#ffffff")]
         for fx, fy, pc in spots:
@@ -549,6 +612,12 @@ def cobble(seed, edge_rows=None):
             d.rectangle([x0 + 1, y0 + 1, x0 + 6, y0 + 4], fill=c)
             d.line([(x0 + 1, y0 + 1), (x0 + 6, y0 + 1)], fill=shade(c, 1.1))
             d.line([(x0 + 1, y0 + 4), (x0 + 6, y0 + 4)], fill=shade(c, .88))
+    po = im.load()
+    for _ in range(9):  # moss and a fallen leaf in the grout
+        mx, my = rnd.randrange(T), rnd.randrange(T)
+        if po[mx, my][:3] == (0xbf, 0xb4, 0xcc):
+            po[mx, my] = hx("#9ad8a8")
+    po[17, 9] = hx("#f4a86a"); po[18, 9] = hx("#e8885a")
     out = Image.new("RGBA", (T, T), hx("#bfb4cc"))
     # tile horizontally seamlessly: paste wrapped copy so partial bricks at the edges match
     out.paste(im, (0, 0))
@@ -603,13 +672,13 @@ def water(sc, base_hex, frame, kind, seed, murky=False):
             px[x, 2] = shade(base, .9) if (x + frame) % 2 else px[x, 2]
             if int(2.2 + 1.2 * math.sin((x + frame * 6) * math.pi / 6)) >= 3:
                 px[x, 3] = hx("#f4fcff")
-    if kind == "bot":  # grassy bank with stones
+    if kind == "bot":  # thin muddy edge with a foam line, still clearly water
         for x in range(T):
-            px[x, T - 1] = shade(base, .6)
-            h = 2 + int(1.2 * math.sin(x * math.pi / 6)) + (x % 3 == 0)
-            for y in range(T - h - 1, T):
-                px[x, y] = hx("#8fcf9a") if y > T - h else hx("#b4e8bc")
-            px[x, T - h - 2] = hx("#f4fcff") if (x + frame) % 3 == 0 else px[x, T - h - 2]
+            px[x, T - 1] = hx("#7a6a5e")
+            px[x, T - 2] = hx("#a8967e")
+            px[x, T - 3] = hx("#c8b89e") if x % 4 != 1 else hx("#b0a088")
+            if int(1.5 + 1.2 * math.sin((x + frame * 6) * math.pi / 6)) >= 2:
+                px[x, T - 4] = hx("#f4fcff")
     return im
 
 
@@ -642,14 +711,17 @@ def bridge(seed):
 # ----------------------------------------------------------------------------- main
 
 def tiles():
-    for sc, ga, gb, seed in (("house", "#d4f2d8", "#bfe8c8", 11), ("park", "#cdf0d0", "#b6e4c0", 23), ("river", "#d0f0d6", "#bde6c6", 37)):
-        save("tiles/ground_%s_a.png" % sc, ground(sc, ga, "a", seed))
-        save("tiles/ground_%s_b.png" % sc, ground(sc, ga, "b", seed + 1))
-    for sc, base, edge, seed, dingy in (("house", "#cbc7da", "#e4e0ee", 3, False), ("river", "#c4c2d4", "#dcd2b0", 5, True)):
-        single, top, bot = asphalt(base, edge, seed, dingy)
-        save("tiles/road_%s.png" % sc, single)
-        save("tiles/road_%s_top.png" % sc, top)
-        save("tiles/road_%s_bot.png" % sc, bot)
+    # the river's grass and road are saved as play_* so the Muck Mound story scene, which reuses the old river tiles, stays as it was
+    for sc, pre, ga, seed in (("house", "", "#d4f2d8", 11), ("park", "", "#cdf0d0", 23), ("river", "play_", "#d0f0d6", 37)):
+        save("tiles/%sground_%s_a.png" % (pre, sc), ground(sc, ga, "a", seed))
+        save("tiles/%sground_%s_b.png" % (pre, sc), ground(sc, ga, "b", seed + 1))
+    single, top, bot = asphalt("#cbc7da", "#e4e0ee", 3, False)
+    save("tiles/road_house.png", single)
+    save("tiles/road_house_top.png", top)
+    save("tiles/road_house_bot.png", bot)
+    _, top, bot = asphalt("#c4c2d4", "#dcd2b0", 5, True)
+    save("tiles/play_road_river_top.png", top)
+    save("tiles/play_road_river_bot.png", bot)
     save("tiles/road_park.png", path_tile("mid", 7))
     save("tiles/road_park_top.png", path_tile("top", 7))
     save("tiles/road_park_bot.png", path_tile("bot", 7))
