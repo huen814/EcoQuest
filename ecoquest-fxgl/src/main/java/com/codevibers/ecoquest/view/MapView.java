@@ -2,6 +2,7 @@ package com.codevibers.ecoquest.view;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import com.codevibers.ecoquest.model.TileMap;
 import com.codevibers.ecoquest.model.TileMap.Tile;
@@ -15,10 +16,13 @@ import javafx.scene.image.ImageView;
  */
 public final class MapView {
     private static final int PX = Sprites.PX;
+    /** Scenes whose road and river tiles come in edge variants (kerb or bank on the outer rows). */
+    private static final Set<String> EDGED = Set.of("house", "park", "river");
 
     private final TileMap map;
     private final Group root = new Group();
     private final List<ImageView> water = new ArrayList<>();
+    private final List<Integer> waterRows = new ArrayList<>();
     private final ImageView boat = Sprites.view("world/boat.png");
     private final String scene;
     private double t;
@@ -37,10 +41,11 @@ public final class MapView {
                 ImageView v;
                 Tile tile = map.at(c, r);
                 switch (tile) {
-                    case ROAD -> v = Sprites.view("tiles/road_" + scene + ".png");
+                    case ROAD -> v = Sprites.view("tiles/road_" + scene + edge(r, TileMap.ROAD_TOP, TileMap.ROAD_BOTTOM) + ".png");
                     case WATER -> {
-                        v = Sprites.view("tiles/water_" + scene + "_0.png");
+                        v = Sprites.view("tiles/water_" + scene + edge(r, TileMap.RIVER_TOP, TileMap.RIVER_BOTTOM) + "_0.png");
                         water.add(v);
+                        waterRows.add(r);
                     }
                     case BRIDGE -> v = Sprites.view("tiles/bridge_" + scene + ".png");
                     default -> v = Sprites.view("tiles/ground_" + scene + "_" + (((c * 7 + r * 13) % 5 == 0) ? "b" : "a") + ".png");
@@ -54,6 +59,11 @@ public final class MapView {
         update(0);
     }
 
+    private String edge(int row, int top, int bottom) {
+        if (!EDGED.contains(scene)) return "";
+        return row == top ? "_top" : row == bottom ? "_bot" : "";
+    }
+
     public Group root() { return root; }
 
     public void update(double tpf) {
@@ -61,7 +71,10 @@ public final class MapView {
         int f = (int) (t * 2) % 2;
         if (f != frame || t == 0) {
             frame = f;
-            for (ImageView v : water) v.setImage(Sprites.get("tiles/water_" + scene + "_" + f + ".png"));
+            for (int i = 0; i < water.size(); i++) {
+                String e = edge(waterRows.get(i), TileMap.RIVER_TOP, TileMap.RIVER_BOTTOM);
+                water.get(i).setImage(Sprites.get("tiles/water_" + scene + e + "_" + f + ".png"));
+            }
         }
         boat.setVisible(map.river() && !map.boatBoarded);
         boat.setLayoutX(map.boatCol * PX);

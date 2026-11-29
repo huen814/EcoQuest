@@ -959,22 +959,9 @@ def backdrop_sprites():
                     for wx in (x + 3, x + 8, x + 13): d.point((wx, wy), fill=hx("#ffe9a8"))
         save("backdrop/%s.png" % sc, pastel(im, 0.14))
 
-    # title screen: 240x160 -> 720x480
-    W, H = 240, 160
-    im = Image.new("RGBA", (W, H))
-    d = ImageDraw.Draw(im)
-    vgrad(d, W, 100, hx("#bfe3ff"), hx("#fdeef6"))
-    d.ellipse([190, 10, 206, 26], fill=hx("#fff2c8"))
-    for cx, cy in ((20, 20), (90, 34), (150, 14)):
-        d.ellipse([cx, cy, cx + 18, cy + 8], fill=(255, 255, 255, 235)); d.ellipse([cx + 8, cy - 3, cx + 26, cy + 7], fill=(255, 255, 255, 235))
-    skyline(d, W, 96, 11, hx("#b8b0d4"), 26)
-    d.rectangle([0, 96, W, H], fill=hx("#d4f2d8"))
-    noise(d, W, H, hx("#d4f2d8"), 3, 160, y0=96)
-    d.rectangle([0, 120, W, 134], fill=hx("#cbc7da"))
-    for x in range(4, W, 22): d.rectangle([x, 127, x + 8, 128], fill=hx("#fbf9ff"))
-    for x in range(-4, W + 12, 17): bubbles(d, x, 100 + (x * 5) % 5, 9)
-    for x, y in ((10, 112), (60, 110), (190, 112), (228, 110)): bubbles(d, x, y, 10)
-    save("backdrop/title.png", pastel(im, 0.1))
+    # title screen (meadow, clouds, swaying grass layers) lives in tools/gen_title.py
+    import gen_title
+    gen_title.make_all()
 
 
 # ----------------------------------------------------------------------------- story mode art

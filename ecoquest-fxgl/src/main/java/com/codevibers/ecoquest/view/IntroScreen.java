@@ -95,7 +95,7 @@ public final class IntroScreen extends Screen {
         title.setLayoutX((Ui.W - title.textWidth()) / 2.0);
         title.setLayoutY(26);
         title.shadow(Color.web("#ffffff", 0.7));
-        Ui.Label sub = new Ui.Label("GUARDIANS OF THE GREEN CITY", 10, Ui.FRAME_OUT);
+        Ui.Label sub = new Ui.Label("SORT. CLEAN. RESCUE.", 10, Ui.FRAME_OUT);
         sub.setLayoutX((Ui.W - sub.textWidth()) / 2.0);
         sub.setLayoutY(72);
         sub.shadow(Color.web("#ffffff", 0.7));

@@ -35,7 +35,7 @@ public class EcoQuestApp extends GameApplication {
     protected void initSettings(GameSettings s) {
         s.setWidth(Ui.W);
         s.setHeight(Ui.H);
-        s.setTitle("EcoQuest: Guardians of the Green City");
+        s.setTitle("EcoQuest: Sort. Clean. Rescue.");
         s.setVersion(VERSION);
         s.setIntroEnabled(false);
         s.setMainMenuEnabled(false);
