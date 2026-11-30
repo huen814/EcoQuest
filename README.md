@@ -117,6 +117,15 @@ The palace hall backdrops (`palace_hall.png`, `palace_hall_clean.png`) and `knig
 - **View layer:** runs with FXGL 21.1 via `mvn javafx:run` / IntelliJ and has been playtested by the author.
 - **Not done:** gamepad/mouse support, balance tuning (movement is tile-based, so speeds and reach differ from the earlier Swing prototype), animated clouds/factory smoke, background music (only the chase theme exists).
 
+## Design Notes (OOP)
+- **Abstraction and inheritance:** `Pickup` is an abstract class extended by `WasteItem`, `SeedItem` and `BoostItem`. `Screen` is the abstract base of all the game's screens, and `ListScreen` (also abstract) extends it for `LevelSelectScreen` and `ModesScreen`.
+- **Polymorphism:** `EcoQuestApp` holds one `Screen` and calls `enter()`, `update()`, `exit()` and the input handlers (`onConfirm()`, `onPause()` and so on) without knowing which screen it is. Each `Pickup` subclass overrides `sprite()`.
+- **Interfaces:** `SessionListener` is implemented by `PlayScreen`, so `GameSession` notifies the view without depending on it (observer pattern).
+- **Encapsulation and separation of concerns:** the `model/` package has no JavaFX code. `GameSession` owns the game state, `Save` handles persistence and `Progression` holds the XP rules.
+- **Enums with behavior:** `BossDef` holds each boss's stats, art, arena and story lines. `Attribute`, `Sibling`, `BinType` and `WasteType` carry their own data and methods.
+- **Records:** `Cosmetic` and `Progression.Result` are immutable data holders.
+- **Composition:** `Hud`, `DialogBox`, `MenuBox` and `PauseOverlay` are reusable pieces built into the screens.
+  
 ## Disclaimer
 - Parts of the code were AI-assisted.
 - It runs from the terminal with `mvn javafx:run` or from an IDE. A standalone installer is not included.
