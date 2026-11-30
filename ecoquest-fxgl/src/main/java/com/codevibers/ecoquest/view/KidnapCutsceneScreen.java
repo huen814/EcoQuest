@@ -151,7 +151,7 @@ public final class KidnapCutsceneScreen extends Screen {
                       "Pushing it open, " + tidyHe + " gasps - the room is ankle-deep in rotting garbage. " +
                       "Empty bottles, old takeaway boxes and banana peels are piled to the ceiling!";
             case 1 -> "The rubbish TREMBLES. Cans clatter, bags inflate, and from the heap " +
-                      "rises a glittering TRASH QUEEN - QUEEN BIJOU OF THE GRAND HEAP! A crown of bottle caps, a gown of " +
+                      "rises a glittering TRASH QUEEN - QUEEN BIJOU OF THE GRAND HEAP! A bent tin crown, a gown of " +
                       "garbage bags, and a hand over her grinning mouth. \"Ohohoho~! You simply MUST " +
                       "stay with me, darling!\" She scoops up " + messy + " in a bouquet of tangled plastic!";
             default -> "\"" + messy.toUpperCase() + "! NOOO!\" " + tidy + " shouts, but Queen Bijou of the Grand Heap has already " +

@@ -15,8 +15,8 @@ import javafx.scene.shape.Rectangle;
 
 /**
  * Story intro, shown right AFTER the player picks a sibling.
- * Two yards side by side: the tidy sibling (the one you picked) on the left in a clean, sunny village,
- * the messy sibling on the right among piles of litter, flies and stink. The pile grows on the second page.
+ * The tidy sibling (the one you picked) on the left, the messy sibling on the right among piles of litter, flies and stink,
+ * all under a clear sky. Their looks show their habits; the pile grows on the second page.
  */
 public final class IntroScreen extends Screen {
 
@@ -38,9 +38,9 @@ public final class IntroScreen extends Screen {
         "In a small, sunny village lived two siblings, {tidy} and {messy}. {tidy} kept everything neat, " +
         "sorted and shining. {messy} left things... everywhere.",
 
-        "Their yards said it all: one spotless, the other buried under a mountain of " +
-        "bottles, boxes and banana peels. Nobody suspected that a mountain " +
-        "like that could ever wake up."
+        "Their habits showed in their looks: {tidy} was neat from head to toe, while {messy} was rumpled, " +
+        "stained and surrounded by bottles, boxes and banana peels. Nobody suspected that a mountain " +
+        "like that could ever wake up and go looking for someone to join it."
     );
     private List<String> pages = PAGES;
 
@@ -50,8 +50,8 @@ public final class IntroScreen extends Screen {
         Sibling me = app.save().sibling();
         pages = PAGES.stream().map(p -> p.replace("{tidy}", me.name).replace("{messy}", me.other().name)).toList();
 
-        // Two yards: a clean village on the left, a dump on the right.
-        root.getChildren().add(StoryFx.scene("house"));
+        // Two siblings side by side under a clear sky; the messy side gets its litter on page two.
+        root.getChildren().add(StoryFx.scene("house", "sky_clear"));   // clear sky, no houses
         Group dump = StoryFx.scene("dump");
         dump.setClip(new Rectangle(Ui.W / 2.0, 0, Ui.W / 2.0, Ui.H));
         root.getChildren().add(dump);
@@ -95,7 +95,7 @@ public final class IntroScreen extends Screen {
         title.setLayoutX((Ui.W - title.textWidth()) / 2.0);
         title.setLayoutY(26);
         title.shadow(Color.web("#ffffff", 0.7));
-        Ui.Label sub = new Ui.Label("GUARDIANS OF THE GREEN CITY", 10, Ui.FRAME_OUT);
+        Ui.Label sub = new Ui.Label("SORT. CLEAN. RESCUE.", 10, Ui.FRAME_OUT);
         sub.setLayoutX((Ui.W - sub.textWidth()) / 2.0);
         sub.setLayoutY(72);
         sub.shadow(Color.web("#ffffff", 0.7));

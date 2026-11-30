@@ -34,8 +34,8 @@ public final class VillagerRewardScreen extends Screen {
         this.levelIndex = levelIndex;
         this.isFinal = (levelIndex >= 9);
 
-        // Full scene for the level just cleaned (skyline + ground + road), warm light, soft vignette.
-        root.getChildren().add(StoryFx.scene(sceneFor(levelIndex)));
+        // The level just cleaned, drawn with the same art as the level itself, warm light, soft vignette.
+        root.getChildren().add(StoryFx.levelScene(sceneFor(levelIndex)));
         var sun = StoryFx.glow(220, Color.web("#fff3b0", 0.55));
         sun.setTranslateX(Ui.W - 110);
         sun.setTranslateY(36);
@@ -87,6 +87,20 @@ public final class VillagerRewardScreen extends Screen {
         return scenes[Math.min(idx, scenes.length - 1)];
     }
 
+    /** What the villager thanks you for, one line per level, in the story's own words rather than the level names. */
+    private static final String[] THANKS = {
+        "You kept our street spotless!",
+        "You gave our picnic grounds their green back!",
+        "You made our waters run clear again!",
+        "You cleared the smog from our workshops!",
+        "You tamed the chaos at our market stalls!",
+        "You made our sandy shore golden again!",
+        "You hauled away our towering heaps of waste!",
+        "You saved our frozen home from the trash!",
+        "You rescued our rainforest from the plastic!",
+        "You made our whole city sparkle!"
+    };
+
     private List<String> buildPages() {
         String npcNames[] = {"Aling Nena","Mang Ben","Tatay Ramon","Ate Rosa","Lola Remy",
                              "Kuya Jun","Mang Dodoy","Dr. Frost","Ka Tomas","Mayor Cruz"};
@@ -104,8 +118,7 @@ public final class VillagerRewardScreen extends Screen {
             );
         }
         return List.of(
-            npc + ": \"Thank you! You kept our " +
-            sceneFor(levelIndex).toUpperCase() + " clean! " +
+            npc + ": \"Thank you! " + THANKS[Math.min(levelIndex, THANKS.length - 1)] + " " +
             "Here is a charge of the Spirit Bottle to help you on your quest. " +
             messy + " is counting on you - keep going!\"",
             "The bottle absorbs another flash of recycled energy. " +

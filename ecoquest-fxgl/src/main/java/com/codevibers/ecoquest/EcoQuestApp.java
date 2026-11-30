@@ -35,7 +35,7 @@ public class EcoQuestApp extends GameApplication {
     protected void initSettings(GameSettings s) {
         s.setWidth(Ui.W);
         s.setHeight(Ui.H);
-        s.setTitle("EcoQuest: Guardians of the Green City");
+        s.setTitle("EcoQuest: Sort. Clean. Rescue.");
         s.setVersion(VERSION);
         s.setIntroEnabled(false);
         s.setMainMenuEnabled(false);
@@ -244,6 +244,15 @@ public class EcoQuestApp extends GameApplication {
     public void showVictory() { pending = new VictoryScreen(this); }
 
     public void showConfirmNewGame() { pending = new ConfirmNewGameScreen(this); }
+
+    /** Settings > Data > RESET ALL PROGRESS: the two-step "erase everything" prompt (main menu only). */
+    public void showConfirmResetAll() { pending = new ConfirmResetAllScreen(this); }
+
+    /** Erases all progress, coins and cosmetics, then returns to the main menu. */
+    public void resetAllProgress() {
+        save.resetAll();
+        showMainMenu();
+    }
 
     /** CONTINUE: fight the boss that was still waiting, or resume the campaign right after the last completed level. */
     public void continueGame() {

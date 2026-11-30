@@ -81,7 +81,7 @@ public final class KnightCutsceneScreen extends Screen {
 
             "Sir Filament: Queen Bijou of the Grand Heap will nag me for days over this. No matter. The {kid} will be found."),
         List.of(
-            "You found the nearest bus stop and rode all the way back to town. Now you hurry down the street toward the next area, " +
+            "You were dropped off at a bus stop near the city. Now you hurry down the street toward the next area, " +
             "when the air behind you tears open again, and Sir Filament's own portal spits him out right in your way!",
 
             "Sir Filament: Found you. A few flowers will not save you from the Queen's will.",
@@ -314,21 +314,16 @@ public final class KnightCutsceneScreen extends Screen {
             int arms = 3 + rng.nextInt(2);
             for (int k = 0; k < arms; k++) {
                 double a = rng.nextDouble() * Math.PI * 2, cx = x, cy = y;
-                Polyline dark = new Polyline(), lit = new Polyline();
+                List<double[]> pts = new ArrayList<>();
                 int segs = 3 + rng.nextInt(3);
                 for (int i = 0; i <= segs; i++) {
-                    dark.getPoints().addAll(cx, cy);
-                    lit.getPoints().addAll(cx, cy);
+                    pts.add(new double[] {cx, cy});
                     a += (rng.nextDouble() - 0.5) * 0.7;
                     double len = 12 + rng.nextDouble() * 16;
                     cx = Math.round((cx + Math.cos(a) * len) / 3) * 3;
                     cy = Math.round((cy + Math.sin(a) * len * 0.55) / 3) * 3;
                 }
-                dark.setFill(null); lit.setFill(null);
-                dark.setStroke(Color.web("#0b0514", 0.9)); dark.setStrokeWidth(3);
-                lit.setStroke(Color.web("#b070ff", 0.7)); lit.setStrokeWidth(1); lit.setBlendMode(BlendMode.ADD);
-                ground.getChildren().add(dark);
-                crackGlow.getChildren().add(lit);
+                StoryFx.crackStroke(ground, crackGlow, pts, 0, pts.size() - 1, 4, 0.7);   // same pixel-style cracks as the chase
             }
             for (int k = 0; k < 2; k++) {
                 double size = 18 + rng.nextDouble() * 14;
@@ -471,7 +466,7 @@ public final class KnightCutsceneScreen extends Screen {
             park.mid.getChildren().add(tree);
         }
 
-        street = new Stage(StoryFx.scene("city"), busStop(60, 290), 260, 500, 560, FEET - 62);
+        street = new Stage(StoryFx.mountainRoad("city_far"), busStop(60, 224), 260, 500, 560, FEET - 62);
         street.stormy = true;                                       // the street gets the chase scene's storm
 
         buildCell();

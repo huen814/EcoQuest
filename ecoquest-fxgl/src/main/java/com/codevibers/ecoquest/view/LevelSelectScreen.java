@@ -40,6 +40,13 @@ public final class LevelSelectScreen extends ListScreen {
     @Override void pick(int i) {
         if (!enabled(i)) { app.sfx(Sfx.DENY); return; }
         app.sfx(Sfx.SELECT);
+        // A boss is still waiting after an earlier level: it comes first, exactly like CONTINUE, so Level Select cannot skip it.
+        int waiting = app.save().bossAfter;
+        BossDef boss = waiting >= 0 ? BossDef.after(waiting) : null;
+        if (boss != null && boss != BossDef.QUEEN_MUCK && i > waiting) {
+            app.showBoss(boss, () -> app.startLevel(Levels.CAMPAIGN.get(i), i));
+            return;
+        }
         app.startLevel(Levels.CAMPAIGN.get(i), i);
     }
 }

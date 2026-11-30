@@ -45,10 +45,10 @@ public final class PalaceCutsceneScreen extends Screen {
         "overflowing with grand plans to smother the entire world in glorious pollution! " +
         "But I sent him a very regal letter with strict orders to capture you!",
 
-        "Queen Bijou of the Grand Heap: With that mysterious staff of his, he never fails! " +
+        "Queen Bijou of the Grand Heap: With his ghosts and lightning, he never fails! " +
         "...Wait. Why aren't you captured?!",
 
-        "Queen Bijou of the Grand Heap: Hmph! No matter. {sibling} is locked in my tower, and if you want {him} back, " +
+        "Queen Bijou of the Grand Heap: Hmph! No matter. {sibling} is locked in my tower, where I am training {him} to be a proper accomplice of the Grand Heap. If you want {him} back, " +
         "you will have to get past me. Sort THIS!");
 
     private static final Set<Integer> LAUGH_PAGES = Set.of(2);     // the page that opens with her OHOHOHO!

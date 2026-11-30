@@ -12,6 +12,7 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.image.ImageView;
+import javafx.scene.effect.BlendMode;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
@@ -20,6 +21,9 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Polygon;
+import javafx.scene.shape.Polyline;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.shape.Rectangle;
 
 /**
@@ -54,6 +58,65 @@ public final class StoryFx {
                 g.getChildren().add(v);
             }
         }
+        return g;
+    }
+
+    /** The same static art as the level itself: its backdrop, grass, and the two road rows with their kerbs. */
+    public static Group levelScene(String name) {
+        boolean own = "river".equals(name) || "city".equals(name);
+        String pre = own ? "play_" : "";
+        Group g = new Group();
+        g.getChildren().add(Sprites.view("backdrop/" + ("city".equals(name) ? "play_" : "") + name + ".png"));
+        for (int c = 0; c < TileMap.COLS; c++) {
+            for (int r = 3; r < TileMap.ROWS; r++) {
+                String tex = r == TileMap.ROAD_TOP ? "tiles/" + pre + "road_" + name + "_top.png"
+                        : r == TileMap.ROAD_BOTTOM ? "tiles/" + pre + "road_" + name + "_bot.png"
+                        : "tiles/" + pre + "ground_" + name + "_" + (((c * 7 + r * 13) % 5 == 0) ? "b" : "a") + ".png";
+                ImageView v = Sprites.view(tex);
+                v.setLayoutX(c * PX);
+                v.setLayoutY(r * PX);
+                g.getChildren().add(v);
+            }
+        }
+        return g;
+    }
+
+    /** True on the tarmac and its verge in mountain_road.png (world y), where cracks look like tarmac; everywhere else they look like split earth. */
+    public static boolean onRoad(double y) { return y >= 250 && y <= 382; }
+
+    /**
+     * One stretch of a crack in the backdrop's own pixel style: chunky square-capped strokes snapped to the 2 px art grid, tarmac or earth tones,
+     * a light lip underneath for depth, and only a faint violet glow left inside. Used for the cracks the junk cubes make, before and during the chase.
+     */
+    public static void crackStroke(Group ground, Group glow, List<double[]> pts, int from, int to, double width, double glowAlpha) {
+        boolean road = onRoad(pts.get(from)[1]);
+        Polyline dark = new Polyline(), lip = new Polyline(), lit = new Polyline();
+        for (int i = from; i <= to; i++) {
+            double x = Math.round(pts.get(i)[0] / 2) * 2, y = Math.round(pts.get(i)[1] / 2) * 2;
+            dark.getPoints().addAll(x, y);
+            lip.getPoints().addAll(x, y + 2);
+            lit.getPoints().addAll(x, y);
+        }
+        double w = Math.max(2, Math.round(width / 2) * 2);
+        for (Polyline p : new Polyline[] {dark, lip, lit}) {
+            p.setFill(null); p.setSmooth(false);
+            p.setStrokeLineCap(StrokeLineCap.SQUARE); p.setStrokeLineJoin(StrokeLineJoin.MITER);
+        }
+        dark.setStroke(Color.web(road ? "#2b2838" : "#33241a")); dark.setStrokeWidth(w);
+        lip.setStroke(Color.web(road ? "#9a95ab" : "#8a6e50")); lip.setStrokeWidth(2);
+        lit.setStroke(Color.web("#b070ff", glowAlpha * 0.3)); lit.setStrokeWidth(2);
+        lit.setBlendMode(BlendMode.ADD);
+        ground.getChildren().addAll(lip, dark);
+        glow.getChildren().add(lit);
+    }
+
+    /** A winding mountain road over wooded hillside under the {@code backdrop/<strip>.png} skyline strip (the ground is one 720 x 336 image that tiles sideways). */
+    public static Group mountainRoad(String strip) {
+        Group g = new Group();
+        g.getChildren().add(Sprites.view("backdrop/" + strip + ".png"));
+        ImageView ground = Sprites.view("backdrop/mountain_road.png");
+        ground.setLayoutY(3 * PX);
+        g.getChildren().add(ground);
         return g;
     }
 
@@ -105,8 +168,18 @@ public final class StoryFx {
 
     /** Puts a 48x72 sprite frame (facing down) on the ground at (centerX, feetY), scaled up. */
     public static void stand(ImageView iv, double centerX, double feetY, double scale) {
+        stand(iv, centerX, feetY, scale, 0);
+    }
+
+    /** Turns a character sheet's idle frame to a facing: 0 down, 1 left, 2 right, 3 up. */
+    public static void face(ImageView iv, int row) {
+        iv.setViewport(new Rectangle2D(0, row * 72, PX, 72));
+    }
+
+    /** Same, standing in the given facing row of the sheet. */
+    public static void stand(ImageView iv, double centerX, double feetY, double scale, int row) {
         iv.setSmooth(false);
-        iv.setViewport(new Rectangle2D(0, 0, PX, 72));
+        iv.setViewport(new Rectangle2D(0, row * 72, PX, 72));
         iv.setFitWidth(PX * scale);
         iv.setFitHeight(72 * scale);
         iv.setLayoutX(centerX - PX * scale / 2);

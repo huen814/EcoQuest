@@ -38,6 +38,7 @@ public final class ChaseScreen extends Screen {
     private static final int MAX_HP = 3;
     private static final double INVINCIBLE = 1.4;
     private static final double EXIT_X = WORLD_W - 120, EXIT_Y = 290;
+    private static final double ROAD_TOP = 250, ROAD_BOT = 382;   // the tarmac and its gravel verge in mountain_road.png (rows 86 +- 33 at 2x, below the 144 px skyline)
     private static final int KNIGHT_FEET = 11;                   // the knight's sprites (transparent, drawn 1:1, ~103 px tall with the staff, he stands ~83 px tall, the Guardian 72) end at his boots
     private static final String STUN = "boss/sir_filament_stun.png";
 
@@ -197,7 +198,7 @@ public final class ChaseScreen extends Screen {
 
         // The street: the city scene repeated along the world, a little darker.
         for (int i = 0; i * Ui.W < WORLD_W; i++) {
-            var part = StoryFx.scene(def.backdrop().substring("scene:".length()));
+            var part = StoryFx.mountainRoad("city_far");   // distant city over a winding mountain road
             part.setLayoutX(i * Ui.W);
             world.getChildren().add(part);
         }
@@ -732,7 +733,7 @@ public final class ChaseScreen extends Screen {
     private void buildStreetFx() {
         java.util.Random r = new java.util.Random(7);
         double maxX = EXIT_X - 190;
-        for (int i = 0; i < 16; i++) addCrack(60 + r.nextDouble() * (maxX - 60), 175 + r.nextDouble() * 285, r);
+        for (int i = 0; i < 16; i++) addCrack(60 + r.nextDouble() * (maxX - 60), i < 11 ? ROAD_TOP + 14 + r.nextDouble() * (ROAD_BOT - ROAD_TOP - 28) : 175 + r.nextDouble() * 285, r);   // most of them split the tarmac
         for (int i = 0; i < 18; i++) {                            // puddles of sludge rainwater
             double x = 80 + r.nextDouble() * (maxX - 80), y = 190 + r.nextDouble() * 270;
             double rx = 18 + r.nextDouble() * 26, ry = 5 + r.nextDouble() * 6;
@@ -806,22 +807,9 @@ public final class ChaseScreen extends Screen {
         return pts;
     }
 
-    /** One stretch of a crack: a dark fissure, a lighter lip on its lower edge for depth, and a thin violet glow inside. */
+    /** One stretch of a crack, drawn in the backdrop's pixel style (see {@link StoryFx#crackStroke}). */
     private void drawCrack(java.util.List<double[]> pts, int from, int to, double width, double glowAlpha) {
-        Polyline dark = new Polyline(), lip = new Polyline(), lit = new Polyline();
-        for (int i = from; i <= to; i++) {
-            double[] p = pts.get(i);
-            dark.getPoints().addAll(p[0], p[1]);
-            lip.getPoints().addAll(p[0], p[1] + width);
-            lit.getPoints().addAll(p[0], p[1]);
-        }
-        dark.setFill(null); lip.setFill(null); lit.setFill(null);
-        dark.setStroke(Color.web("#0b0514", 0.9)); dark.setStrokeWidth(width);
-        lip.setStroke(Color.web("#6a5a88", 0.35)); lip.setStrokeWidth(1);
-        lit.setStroke(Color.web("#b070ff", glowAlpha)); lit.setStrokeWidth(1);
-        lit.setBlendMode(BlendMode.ADD);
-        ground.getChildren().addAll(lip, dark);
-        crackGlow.getChildren().add(lit);
+        StoryFx.crackStroke(ground, crackGlow, pts, from, to, width, glowAlpha);
     }
 
     private void buildRain() {

@@ -160,27 +160,15 @@ def world_sprites():
     bubbles(d, 8, 8, 3.2)
     save("world/sapling.png", im)
 
-    im, d = canvas()  # tree: big teal bubble canopy like the forest in the reference
-    d.ellipse([2, 14, 13, 15], fill=(60, 40, 90, 55))
-    rect(d, 7, 10, 8, 14, hx("#9a7aa6"), hx("#5a4470"))
-    bubbles(d, 8, 6, 6.2)
+    im, d = canvas(16, 24)  # tree: tall (48x72) so the big teal canopy is never clipped; PlayScreen lifts it so the trunk stands on the tile
+    d.ellipse([2, 21, 13, 23], fill=(60, 40, 90, 55))
+    rect(d, 7, 14, 8, 22, hx("#9a7aa6"), hx("#5a4470"))
+    d.line([(7, 20), (5, 21)], fill=hx("#5a4470")); d.line([(8, 20), (10, 21)], fill=hx("#5a4470"))   # root flare
+    d.line([(7, 16), (5, 13)], fill=hx("#5a4470")); d.line([(8, 17), (10, 14)], fill=hx("#5a4470"))   # branches
+    bubbles(d, 4.5, 12, 2.6, (hx("#52c2c6"), hx("#3aa5ae"), hx("#b4f4f0")))                          # lower side tufts
+    bubbles(d, 11.5, 12, 2.6, (hx("#52c2c6"), hx("#3aa5ae"), hx("#b4f4f0")))
+    bubbles(d, 8, 9.5, 4.9)
     save("world/tree.png", im)
-
-    im, d = canvas(48, 32)  # truck: 3 tiles wide x 2 tall, covers the whole road (both lanes)
-    d.ellipse([3, 29, 46, 31], fill=(60, 40, 90, 50))
-    rect(d, 1, 3, 31, 25, hx("#f0eef8"), hx("#8a84a0"))            # cargo box
-    rect(d, 1, 17, 31, 20, hx("#86dba6"), None)                      # green stripe
-    d.ellipse([11, 6, 21, 15], fill=hx("#86dba6"), outline=hx("#3f8f66"))  # leaf badge
-    d.line([(16, 14), (16, 8)], fill=hx("#3f8f66")); d.line([(16, 10), (19, 8)], fill=hx("#3f8f66"))
-    d.line([(4, 7), (8, 7)], fill=hx("#b8b4d0")); d.line([(4, 10), (8, 10)], fill=hx("#b8b4d0"))
-    d.polygon([(31, 9), (40, 9), (46, 17), (46, 25), (31, 25)], fill=hx("#f08a9a"), outline=hx("#8a3a4a"))  # cab
-    rect(d, 34, 11, 40, 17, hx("#d4f0ff"), None)                     # window
-    d.line([(35, 12), (37, 12)], fill=(255, 255, 255, 255))
-    rect(d, 44, 20, 46, 22, hx("#ffe9a8"), None)                     # headlight
-    rect(d, 1, 25, 46, 26, hx("#8a84a0"), None)                      # bumper / chassis
-    for x in (9, 22, 38):
-        d.ellipse([x - 4, 22, x + 4, 30], fill=hx("#3a3550"), outline=INK); d.ellipse([x - 1, 25, x + 1, 27], fill=hx("#aaa6c0"))
-    save("world/truck.png", im)
 
     im, d = canvas()  # boat
     d.ellipse([1, 14, 14, 16], fill=(40, 60, 100, 45))
@@ -959,22 +947,9 @@ def backdrop_sprites():
                     for wx in (x + 3, x + 8, x + 13): d.point((wx, wy), fill=hx("#ffe9a8"))
         save("backdrop/%s.png" % sc, pastel(im, 0.14))
 
-    # title screen: 240x160 -> 720x480
-    W, H = 240, 160
-    im = Image.new("RGBA", (W, H))
-    d = ImageDraw.Draw(im)
-    vgrad(d, W, 100, hx("#bfe3ff"), hx("#fdeef6"))
-    d.ellipse([190, 10, 206, 26], fill=hx("#fff2c8"))
-    for cx, cy in ((20, 20), (90, 34), (150, 14)):
-        d.ellipse([cx, cy, cx + 18, cy + 8], fill=(255, 255, 255, 235)); d.ellipse([cx + 8, cy - 3, cx + 26, cy + 7], fill=(255, 255, 255, 235))
-    skyline(d, W, 96, 11, hx("#b8b0d4"), 26)
-    d.rectangle([0, 96, W, H], fill=hx("#d4f2d8"))
-    noise(d, W, H, hx("#d4f2d8"), 3, 160, y0=96)
-    d.rectangle([0, 120, W, 134], fill=hx("#cbc7da"))
-    for x in range(4, W, 22): d.rectangle([x, 127, x + 8, 128], fill=hx("#fbf9ff"))
-    for x in range(-4, W + 12, 17): bubbles(d, x, 100 + (x * 5) % 5, 9)
-    for x, y in ((10, 112), (60, 110), (190, 112), (228, 110)): bubbles(d, x, y, 10)
-    save("backdrop/title.png", pastel(im, 0.1))
+    # title screen (meadow, clouds, swaying grass layers) lives in tools/gen_title.py
+    import gen_title
+    gen_title.make_all()
 
 
 # ----------------------------------------------------------------------------- story mode art
@@ -1613,37 +1588,6 @@ def palace_scene():
     _heap(d, 214, 154, 28, 24, 8)
     im.putalpha(255)
     return pastel(im, 0.1)
-
-
-def meadow_scene():
-    """The outskirts, bloomed into meadows overnight: sunny hills, a rainbow, flowers and the village beyond."""
-    W, H = 240, 160
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-    d = ImageDraw.Draw(im)
-    rnd = random.Random(2)
-    vgrad(d, W, 96, hx("#bfe3ff"), hx("#fdeef6"))
-    d.ellipse([186, 8, 204, 26], fill=hx("#fff2c8"))
-    for i, c in enumerate(("#ffb8c8", "#ffe0a8", "#fff6b0", "#c8f0c0", "#b8dcff", "#d8c8f8")):
-        d.arc([30 - i, 24 - i, 210 + i, 190 + i], 192, 348, fill=hx(c), width=2)
-    for cx, cy in ((24, 18), (110, 12), (160, 34)):
-        d.ellipse([cx, cy, cx + 20, cy + 8], fill=(255, 255, 255, 235)); d.ellipse([cx + 8, cy - 3, cx + 28, cy + 7], fill=(255, 255, 255, 235))
-    d.rectangle([0, 80, W, H], fill=hx("#cdf0d0"))
-    for x in (10, 60, 110, 160, 205):
-        house(d, x, 66, "#e8808a" if x % 3 else "#7aa8e0")
-    for cx, r in ((20, 40), (95, 50), (180, 56), (235, 36)):
-        d.ellipse([cx - r, 92 - r // 3, cx + r, 92 + r], fill=hx("#bfe8c8"), outline=None)
-    d.rectangle([0, 104, W, H], fill=hx("#d4f2d8"))
-    noise(d, W, H, hx("#d4f2d8"), 3, 220, y0=104)
-    for x in range(-2, W + 12, 17):
-        bubbles(d, x, 90 + (x * 5) % 5, 8, TREE_PAL.get("park", TEAL))
-    for _ in range(150):                                                         # flowers everywhere
-        x, y = rnd.randrange(W), rnd.randrange(100, H)
-        c = hx(rnd.choice(("#ff8fb8", "#fff6a0", "#ffffff", "#b8a0f0", "#ffb070")))
-        d.point((x, y + 1), fill=hx("#5fae6a")); d.point((x, y), fill=c)
-        if rnd.random() < 0.5:
-            d.point((x + 1, y), fill=c); d.point((x - 1, y), fill=c)
-    im.putalpha(255)
-    return pastel(im, 0.08)
 
 
 # ----------------------------------------------------------------------------- Mother Nature and her grove
@@ -2431,7 +2375,6 @@ def story_backdrops():
     save("backdrop/room.png", room_scene(False))
     save("backdrop/room_hole.png", room_scene(True))
     save("backdrop/palace.png", palace_scene())
-    save("backdrop/meadow.png", meadow_scene())
     save("backdrop/grove.png", grove_scene(False))
     save("portal.png", portal_sheet())
     import sys as _sys; _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "palace_hall"))
