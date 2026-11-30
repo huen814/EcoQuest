@@ -1,4 +1,36 @@
-﻿target/
+﻿# Build output
+target/
+out/
+*.class
+
+# IDEs
 .idea/
 *.iml
 .vscode/
+.vs/
+.classpath
+.project
+.settings/
+
+# FXGL runtime files (created when the game runs)
+ecoquest-fxgl/logs/
+ecoquest-fxgl/system/
+logs/
+system/
+*.log
+
+# Python (tools/)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Misc
+*.bak
+*.tmp
+hs_err_pid*
