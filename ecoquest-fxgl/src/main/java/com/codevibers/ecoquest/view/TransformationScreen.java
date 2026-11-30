@@ -29,13 +29,13 @@ public final class TransformationScreen extends Screen {
         "Queen Bijou: I... I lost?! Impossible! My impeccable aura, ruined by a mere glowing bottle! " +
         "Sir Filament actually had you, didn't he?!",
 
-        "Queen Bijou: He marched all the way to the village, summoned his ghosts and lightning, and followed my ridiculous " +
+        "Queen Bijou: He marched all the way to the park, summoned his ghosts and lightning, and followed my ridiculous " +
         "orders to the letter... yet the only reason you slipped away was that Mother Nature's power overpowered him!",
 
         "She stares down at the bent tin crown in her hands, the Spirit Bottle's glow still flickering across her gown.",
 
         "Queen Bijou: Even the earth itself is trying to stop me... and all I did was sit up here hoarding garbage, " +
-        "plotting to smother the world in smog, and sending my loyal knight to terrorize the village. " +
+        "plotting to smother the world in smog, and sending my loyal knight to terrorize the people. " +
         "Well! If I am to rule, I suppose I must clean up this whole mess first!",
 
         "Queen Bijou: Farewell! OHOHOHO\u2014",

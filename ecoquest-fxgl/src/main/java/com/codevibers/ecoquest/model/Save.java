@@ -34,7 +34,7 @@ public final class Save {
     public int level = 1;
     /** Index of the level after which a boss is still waiting to be fought, or -1. Saved so quitting cannot skip the boss. */
     public int bossAfter = -1;
-    /** Ids of the bosses beaten in the story (BossDef.id()). They unlock Boss Replay. Kept across New Game. */
+    /** Ids of the bosses beaten in the story (BossDef.id()). They unlock Boss Replay. Cleared by New Game, so a fresh story starts with every boss locked. */
     private final Set<String> bossesBeaten = new LinkedHashSet<>();
     /** Fastest clear time in seconds per boss (BossDef.id()), set by story fights and replays. Kept across New Game. */
     private final Map<String, Double> bossBest = new java.util.LinkedHashMap<>();
@@ -251,7 +251,8 @@ public final class Save {
 
     /**
      * Wipes the story progress and the attributes (upgrades) for a fresh playthrough.
-     * Coins, owned and worn cosmetics, mode high scores and the sound setting are kept.
+     * The Boss Replay unlocks are locked again too: each boss must be beaten in the new story.
+     * Coins, owned and worn cosmetics, mode high scores, best boss times and the sound setting are kept.
      */
     public void newGame() {
         unlocked = 0;
@@ -264,6 +265,23 @@ public final class Save {
         level = 1;
         offers.clear();
         bossAfter = -1;
+        bossesBeaten.clear();   // Boss Replay starts locked again
+        store();
+    }
+
+    /**
+     * Erases everything earned: story progress, attributes, coins, owned and worn cosmetics, mode high scores, boss unlocks,
+     * best boss times and record bonuses. Only the settings (volume, display, controls) are kept.
+     * Reached from Settings > Data on the main menu, after two confirmations.
+     */
+    public void resetAll() {
+        newGame();   // story progress, attributes, boss unlocks
+        wallet = 0;
+        java.util.Arrays.fill(high, 0);
+        bossBest.clear();
+        bossBonusPaid.clear();
+        owned.clear();
+        worn.clear();
         store();
     }
 

@@ -25,7 +25,7 @@ public final class ConfirmNewGameScreen extends Screen {
         Ui.Label head = new Ui.Label("START A NEW GAME?", 13, Ui.FRAME_OUT);
         head.setLayoutX(70);
         head.setLayoutY(82);
-        Ui.Label body = new Ui.Label("YOUR STORY PROGRESS AND ATTRIBUTES WILL BE RESET.\nCOINS AND COSMETICS ARE KEPT.", 10, Ui.INK);
+        Ui.Label body = new Ui.Label("YOUR STORY PROGRESS, ATTRIBUTES AND BOSS REPLAY UNLOCKS WILL BE RESET.\nCOINS AND COSMETICS ARE KEPT.", 10, Ui.INK);
         body.setLayoutX(70);
         body.setLayoutY(118);
         body.setWrap(Ui.W - 140);

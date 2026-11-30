@@ -40,7 +40,9 @@ public final class GroveCutsceneScreen extends Screen {
         "Mother Nature: Welcome, Guardian! I felt every can you sorted, every sapling you planted and every river you cleared. " +
         "The people and the whole community are so thankful for you, and so am I.",
 
-        "Mother Nature: For so many good deeds, I name you a trusted Guardian of the Green City.",
+        "Mother Nature: I have been watching your journey, and I aided you where you needed it.",
+
+        "Mother Nature: For so many good deeds, I make your title official: trusted Guardian of the Green City.",
 
         "Mother Nature: Queen Bijou of the Grand Heap's power has grown wild, and your sibling is locked inside her palace. " +
         "But the palace hides in the smog now, and no road leads there anymore.",

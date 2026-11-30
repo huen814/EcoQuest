@@ -111,8 +111,8 @@ final class SettingsPanel extends Group {
                     d -> save.levelBriefing = !save.levelBriefing, true));
             default -> {
                 rows.add(new Row("VERSION", () -> EcoQuestApp.VERSION, null, false));
-                rows.add(new Row(inGame ? "RESET PROGRESS (MAIN MENU ONLY)" : "RESET PROGRESS",
-                        () -> "", d -> { if (!inGame) app.showConfirmNewGame(); }, !inGame));
+                // Only the settings opened from the title screen can erase data; the pause menus never offer it.
+                if (!inGame) rows.add(new Row("RESET ALL PROGRESS", () -> "", d -> { if (!inGame) app.showConfirmResetAll(); }, true));
             }
         }
         ROW = Math.min(MAX_ROW, Math.floor((HEIGHT - BOTTOM_RESERVED - TOP) / rows.size()));
