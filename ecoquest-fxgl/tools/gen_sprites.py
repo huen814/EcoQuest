@@ -99,9 +99,6 @@ def item_sprites():
         ell(d, 3, 5, 12, 14, hx("#d9473a"), hx("#8a1f18")); d.line([(8, 5), (9, 1)], fill=hx("#6b4a2b")); rect(d, 9, 2, 12, 4, hx("#3aa564"), None)
         d.point((5, 8), fill=(255, 255, 255, 200))
 
-    def dry_leaves(d):
-        d.polygon([(2, 13), (3, 6), (9, 2), (13, 3), (12, 10), (6, 14)], fill=hx("#d9822b"), outline=hx("#8a4a10")); d.line([(3, 12), (11, 4)], fill=hx("#8a4a10"))
-
     def seed(d):
         ell(d, 3, 10, 12, 14, hx("#6b4a2b")); d.line([(8, 11), (8, 5)], fill=hx("#2e8b4a"), width=1)
         d.polygon([(8, 7), (3, 4), (5, 2), (8, 5)], fill=hx("#4cb866")); d.polygon([(8, 6), (13, 3), (12, 6), (9, 8)], fill=hx("#3aa564"))
@@ -118,7 +115,7 @@ def item_sprites():
     for n, f in [("plastic_bottle", plastic_bottle), ("plastic_bag", plastic_bag), ("food_container", food_container),
                  ("newspaper", newspaper), ("cardboard_box", cardboard_box), ("notebook_paper", notebook_paper),
                  ("glass_bottle", glass_bottle), ("glass_jar", glass_jar), ("tin_can", tin_can), ("aluminum_can", aluminum_can),
-                 ("bottle_cap", bottle_cap), ("banana_peel", banana_peel), ("food_scraps", food_scraps), ("dry_leaves", dry_leaves),
+                 ("bottle_cap", bottle_cap), ("banana_peel", banana_peel), ("food_scraps", food_scraps),
                  ("seed", seed), ("boost", boost)]:
         make(n, f)
 
@@ -1331,18 +1328,6 @@ def junk_cube(variant=0):
     return im
 
 
-def imp_sprite():
-    im, d = canvas(16, 16)
-    bagc = hx("#4a4a58")
-    d.ellipse([3, 12, 12, 15], fill=(40, 30, 60, 70))
-    d.polygon([(4, 4), (7, 1), (9, 1), (12, 4), (13, 12), (3, 12)], fill=bagc, outline=INK)
-    d.polygon([(7, 1), (6, 0), (8, 2)], fill=bagc, outline=INK); d.polygon([(9, 1), (10, 0), (8, 2)], fill=bagc, outline=INK)
-    for ex in (5, 9):
-        rect(d, ex, 6, ex + 2, 8, hx("#ffe060"), INK); d.point((ex + 1, 7), fill=hx("#d02020"))
-    d.line([(5, 10), (11, 10)], fill=INK)
-    for tx in (6, 8, 10): d.point((tx, 10), fill=hx("#ffffff"))
-    d.point((2, 8), fill=INK); d.point((13, 8), fill=INK)
-    return im
 
 
 def weapon_sprites():
@@ -1357,11 +1342,6 @@ def weapon_sprites():
     d.point((6, 10), fill=hx("#d9566f")); d.point((9, 10), fill=hx("#d9566f"))
     d.point((4, 7), fill=hx("#ffffff")); d.point((4, 8), fill=hx("#ffffff"))
     save("weapon/bottle.png", im)
-
-    im, d = canvas(8, 8)  # droplet
-    d.ellipse([1, 1, 6, 6], fill=hx("#e8fbff"), outline=hx("#3aa5ae"))
-    d.point((3, 2), fill=hx("#ffffff")); d.point((2, 3), fill=hx("#ffffff"))
-    save("weapon/drop.png", im)
 
     for name, fill, out in (("heart", "#e0506a", "#7a2438"), ("heart_empty", "#e6e0f2", "#9a8fd6")):
         im, d = canvas(9, 8)
@@ -2377,9 +2357,15 @@ def story_backdrops():
     save("backdrop/palace.png", palace_scene())
     save("backdrop/grove.png", grove_scene(False))
     save("portal.png", portal_sheet())
-    import sys as _sys; _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "palace_hall"))
-    import scene as _palace_scene     # v2 hall: native 720x480 art (tools/palace_hall/), replaces palace_hall_scene()
-    _palace_scene.main(OUT)
+    # The final palace hall (palace_hall.png, palace_hall_clean.png) is native 720x480 art that is kept as finished PNGs.
+    # Its generator folder (tools/palace_hall/) is not in the repo, so it is only redrawn when that folder exists.
+    hall = os.path.join(os.path.dirname(os.path.abspath(__file__)), "palace_hall")
+    if os.path.isdir(hall):
+        import sys as _sys; _sys.path.insert(0, hall)
+        import scene as _palace_scene
+        _palace_scene.main(OUT)
+    else:
+        print("tools/palace_hall/ not found: keeping the existing palace_hall PNGs")
 
 
 def story_sprites():
@@ -2398,7 +2384,6 @@ def story_sprites():
     save("boss/ghost.png", stink_ghost())
     for v in range(3):
         save("boss/junk_cube%d.png" % v, junk_cube(v))
-    save("boss/imp.png", imp_sprite())
 
 
 def main():

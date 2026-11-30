@@ -153,7 +153,6 @@ public final class BossFightScreen extends Screen {
     private static final String[] MINION_COLOURS = {"green", "blue", "pink", "brown"};     // left, top, bottom, right edge of the arena
     private final ImageView[] minionSad = new ImageView[GUARDS.length], minionHappy = new ImageView[GUARDS.length];
     private final List<GuardFx> guardFxList = new ArrayList<>();
-    private ImageView cleanHall;                                          // the backdrop with the guards smiling, faded in when she falls
     private double guardMood, heartT;
 
     // -- the guards are forced to throw things at the Guardian in phase 2: slow, small and telegraphed, one after another --
@@ -317,11 +316,6 @@ public final class BossFightScreen extends Screen {
         root.getChildren().add(def.backdrop().startsWith("scene:")        // the boss's arena, dimmed
                 ? StoryFx.scene(def.backdrop().substring("scene:".length()))
                 : Sprites.view(def.backdrop()));
-        if (queenArena) {                                                      // the same hall with the guards smiling: fades in when she falls
-            cleanHall = Sprites.view("backdrop/palace_hall_clean.png");
-            cleanHall.setOpacity(0);
-            root.getChildren().add(cleanHall);
-        }
         Rectangle dim = new Rectangle(Ui.W, Ui.H, Color.web(queenArena ? "#160a26" : "#0d1a0f", 0.62));
         root.getChildren().add(dim);
         arenaDim = dim; dimBase = (Color) dim.getFill();
@@ -1149,7 +1143,6 @@ public final class BossFightScreen extends Screen {
         guardFx.getChildren().removeIf(n -> !(n instanceof Circle) && !"minion".equals(n.getUserData()));          // the glows and edge minions stay, hearts go
         for (Circle glow : guardGlow) if (glow != null) glow.setOpacity(0);
         for (int i = 0; i < GUARDS.length; i++) { if (minionSad[i] != null) minionSad[i].setOpacity(0); if (minionHappy[i] != null) minionHappy[i].setOpacity(0); }
-        if (cleanHall != null) cleanHall.setOpacity(0);
         orbiters.clear(); peels.clear();
         orbitSpin = 0; orbitR = 0; orbitTarget = ORBIT_R; orbitSpeed = 1.7; hiddenType = -1;
         slowT = 0; stinkT = 0; slideT = 0; stinkBubbleT = 0;
@@ -1253,7 +1246,7 @@ public final class BossFightScreen extends Screen {
 
     /**
      * The four guards. While she is in control (phase 2) they glow magenta and throw things at the Guardian; the moment she
-     * falls the glow lifts, the hall fades to the clean one, and hearts float up from them.
+     * falls the glow lifts and hearts float up from them.
      */
     private void updateGuards(double tpf) {
         if (def.kind() != BossDef.Kind.QUEEN) return;
@@ -1295,8 +1288,7 @@ public final class BossFightScreen extends Screen {
                 heart.setFitWidth(14); heart.setFitHeight(14); heart.setPreserveRatio(true);
                 addGuardFx(heart, guardFx, g[0] - 7 + (rng.nextDouble() - 0.5) * 36, g[2] + 10, (rng.nextDouble() - 0.5) * 14, -42, 1.0, false);
             }
-            double e = clamp(sinceDeath / 1.5, 0, 1);                        // the purple shade lifts and the clean hall shows
-            if (cleanHall != null) cleanHall.setOpacity(e);
+            double e = clamp(sinceDeath / 1.5, 0, 1);                        // the purple shade lifts (the clean hall waits for the transformation scene)
             arenaDim.setOpacity(1 - e);
             tint.setOpacity(1 - e);
         }
