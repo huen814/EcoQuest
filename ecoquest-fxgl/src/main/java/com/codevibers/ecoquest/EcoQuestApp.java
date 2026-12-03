@@ -16,7 +16,9 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.paint.Color;
 
 public class EcoQuestApp extends GameApplication {
-    public static final String VERSION = "0.8.0";
+    public static final String VERSION = "0.9.0";
+    private static final double MAX_DT = 0.05;
+    private long lastNanos;
     private boolean fullscreenPending;
 
     private Save save;
@@ -77,12 +79,16 @@ public class EcoQuestApp extends GameApplication {
             if (current.titleMusic()) Audio.playMusic("title.wav", 0.45);
             else Audio.stopMusicIf("title.wav");
             current.enter();
+            lastNanos = System.nanoTime();
         }
         if (fullscreenPending && current != null && current.root().getScene() != null) {
             fullscreenPending = false;
             applyFullscreen();
         }
-        if (current != null) current.update(tpf);
+        long now = System.nanoTime();
+        double dt = lastNanos == 0 ? tpf : (now - lastNanos) / 1e9;
+        lastNanos = now;
+        if (current != null) current.update(Math.min(dt, MAX_DT));
     }
 
     /** Settings: switches fullscreen on or off and remembers it. */

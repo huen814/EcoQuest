@@ -12,12 +12,10 @@ import javafx.scene.effect.BlendMode;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.RadialGradient;
-import javafx.scene.paint.Stop;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Line;
+import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Polyline;
 import javafx.scene.shape.Rectangle;
 
@@ -98,12 +96,42 @@ public final class ChaseScreen extends Screen {
     /** A glob of gunk the creature has spat: it flies in an arc to a marked spot, then splashes. */
     private static final class Spit {
         final double sx, sy, tx, ty; double t;
-        final Circle glob, mark;
-        Spit(double sx, double sy, double tx, double ty, Circle glob, Circle mark) {
-            this.sx = sx; this.sy = sy; this.tx = tx; this.ty = ty; this.glob = glob; this.mark = mark;
+        final Node glob;
+        final Circle mark, reach;
+        Spit(double sx, double sy, double tx, double ty, Node glob, Circle mark, Circle reach) {
+            this.sx = sx; this.sy = sy; this.tx = tx; this.ty = ty; this.glob = glob; this.mark = mark; this.reach = reach;
         }
     }
-    private static final double SPIT_TIME = 0.95, SPIT_ARC = 120, SPIT_SPLASH_R = 36;
+    private static final double SPIT_TIME = 0.8, SPIT_DROP = 520, SPIT_SPLASH_R = 36;
+
+    private static final class Wisp {
+        final double dx, dy;
+        double x, y, travelled, age, lift;
+        final ImageView node = Sprites.view("boss/ghost.png");
+        Wisp(double x, double y, double dx, double dy) {
+            this.x = x; this.y = y; this.dx = dx; this.dy = dy;
+            node.setFitWidth(48); node.setFitHeight(60);
+        }
+    }
+
+    private static final class Paper {
+        double x, y, vx, h = 26, vh = 90, spin, life = 1.8;
+        final Group node = crumpledPaper();
+    }
+
+    private static final class Barb {
+        final double dx, dy, speed, spin, rot0;
+        double x, y, life, age;
+        final Group node = barbShape();
+        Barb(double x, double y, double dx, double dy, double speed, double life, double spin) {
+            this.x = x; this.y = y; this.dx = dx; this.dy = dy; this.speed = speed; this.life = life; this.spin = spin;
+            this.rot0 = Math.toDegrees(Math.atan2(dy, dx));
+        }
+    }
+
+    private static final double WISP_SPEED = 200, WISP_RANGE = 400, WISP_HIT = 28;
+    private static final double BARB_REACH = 84, BARB_HIT = 11;
+    private static final int BARB_COUNT = 16;
 
     /** The creature finds its way round the cubes with a grid of 16 px cells (it fits through any gap you can). */
     private static final int G = 16, GY0 = 130, GH = 22;
@@ -122,7 +150,10 @@ public final class ChaseScreen extends Screen {
     private final List<Cloud> clouds = new ArrayList<>();
     private final List<Ring> rings = new ArrayList<>();
     private final List<Spit> spits = new ArrayList<>();
-    private double spitCd;
+    private double spitCd, ghostCd, ghostWind;
+    private final List<Wisp> wisps = new ArrayList<>();
+    private final List<Paper> papers = new ArrayList<>();
+    private final List<Barb> barbs = new ArrayList<>();
 
     private final ImageView[] heartFull = new ImageView[MAX_HP];
     private final ImageView[] heartEmpty = new ImageView[MAX_HP];
@@ -343,8 +374,8 @@ public final class ChaseScreen extends Screen {
         for (Cloud c : clouds) world.getChildren().remove(c.node);
         for (Ring r : rings) world.getChildren().remove(r.node);
         clouds.clear(); rings.clear();
-        for (Spit sp : spits) world.getChildren().removeAll(sp.glob, sp.mark);
-        spits.clear(); spitCd = 6.0;
+        clearAttacks();
+        spitCd = 6.0; ghostCd = 4.5; ghostWind = 0;
         for (Ghost g : ghosts) if (!world.getChildren().contains(g.node)) world.getChildren().add(g.node);
         enraged = false;
         resetStorm();
@@ -430,16 +461,19 @@ public final class ChaseScreen extends Screen {
         updateGhosts();
         updateClouds(tpf);
         updateSpits(tpf);
+        updateWisps(tpf);
+        updateBarbs(tpf);
+        updatePapers(tpf);
         checkContacts();
 
-        if (Math.hypot(pfx - EXIT_X, pfy - EXIT_Y) < 42) {      // made it: the seed answers
+        if (!retryActive && Math.hypot(pfx - EXIT_X, pfy - EXIT_Y) < 42) {      // made it: the seed answers
             wonT = 3.6;
+            clearAttacks();
             barX = pfx - 78;                                      // the wall grows between the Guardian and the knight
             barrier.setLayoutX(barX);
             barrier.setVisible(true);
             barrierT = 0;
-            if (barX - cfx > 360) cfx = barX - 360;               // keep him in view for the charge
-            chaserImg.setImage(Sprites.get(def.rage()));
+            if (Math.hypot(pfx - cfx, pfy - cfy) < 160) chaserImg.setImage(Sprites.get(STUN));
             growFx.burst(EXIT_X, EXIT_Y, 24, () -> StoryFx.sparkle(3, Color.web("#c8ffd8")), 140, 1.2, -20);
             app.reportBossClear(def, clock, hp, MAX_HP);
             app.sfx(Sfx.MISSION);
@@ -509,11 +543,11 @@ public final class ChaseScreen extends Screen {
                 if (flowT <= 0) { computeFlow(); flowT = 0.15; }
                 double[] goal = chaseTarget();
                 double gx = goal[0] - cfx, gy = goal[1] - cfy, glen = Math.max(1, Math.hypot(gx, gy));
-                stepChaser(gx / glen * speed * tpf, gy / glen * speed * tpf);
+                if (ghostWind <= 0) stepChaser(gx / glen * speed * tpf, gy / glen * speed * tpf);
                 cloudT -= tpf;
                 if (cloudT <= 0) { dropCloud(); cloudT = 0.7; }
                 lungeCd -= tpf;
-                if (lungeCd <= 0 && dist > 140) {                // warn first, then lunge
+                if (lungeCd <= 0 && dist > 140 && ghostWind <= 0) {                // warn first, then lunge
                     mode = Mode.TELEGRAPH; modeT = 0.55;
                     chaserImg.setImage(Sprites.get(def.rage()));
                     say("!!", 0.6);
@@ -523,6 +557,17 @@ public final class ChaseScreen extends Screen {
                 if (spitCd <= 0 && dist > 220 && dist < 600) {   // spits ahead of you while you run
                     gunkSpit();
                     spitCd = (enraged ? 3.8 : 5.5) + (clock * 5 % 2);
+                }
+                ghostCd -= tpf;
+                if (ghostWind > 0) {
+                    ghostWind -= tpf;
+                    if (ghostWind <= 0) summonWisps();
+                } else if (ghostCd <= 0 && dist > 60) {
+                    ghostWind = 0.55;
+                    ghostCd = enraged ? 5.0 : 7.0;
+                    ring(cfx, cfy - 45, Color.web("#c9b8ff"));
+                    say("RISE!", 0.6);
+                    app.sfx(Sfx.FULL);
                 }
             }
             case TELEGRAPH -> {
@@ -608,7 +653,7 @@ public final class ChaseScreen extends Screen {
         world.getChildren().add(c.node);
     }
 
-    /** Sludge bomb: lobbed at the spot you are running towards. A dashed ring marks the landing; the splash hurts and leaves a sludge puddle. */
+    /** Barbed sludge bomb: lobbed at the spot you are running towards. A dashed ring marks the landing; the splash hurts, leaves a sludge puddle and fires purple barbs outward (the outer ring is their reach). */
     private void gunkSpit() {
         double tx = Math.max(PX, Math.min(WORLD_W - PX, pfx + faceX * 70));
         double ty = Math.max(Y1 + SH, Math.min(Y2 - 10, pfy + faceY * 45));
@@ -617,13 +662,15 @@ public final class ChaseScreen extends Screen {
         mark.setStroke(Color.web("#e0a0ff")); mark.setStrokeWidth(2);
         mark.getStrokeDashArray().addAll(6.0, 5.0);
         mark.setViewOrder(-1);
-        Circle glob = new Circle(11, new RadialGradient(0, 0, 0.35, 0.3, 0.85, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web("#d9b8ff")), new Stop(1, Color.web("#5a2a80"))));
-        glob.setStroke(Color.web("#e0a0ff")); glob.setStrokeWidth(2);
+        Circle reach = new Circle(tx, ty, BARB_REACH, Color.TRANSPARENT);
+        reach.setStroke(Color.web("#a04ad0", 0.45)); reach.setStrokeWidth(1.5);
+        reach.getStrokeDashArray().addAll(3.0, 6.0);
+        reach.setViewOrder(-1);
+        Node glob = barbedGlob();
         glob.setViewOrder(-3000);
-        world.getChildren().addAll(mark, glob);
-        spits.add(new Spit(cfx, cfy - 55, tx, ty, glob, mark));
-        say("BOMB!", 0.6);
+        world.getChildren().addAll(reach, mark, glob);
+        spits.add(new Spit(tx, ty - SPIT_DROP, tx, ty, glob, mark, reach));
+        say("BARB!", 0.6);
         app.sfx(Sfx.FULL);
     }
 
@@ -631,13 +678,14 @@ public final class ChaseScreen extends Screen {
         for (Spit sp : new ArrayList<>(spits)) {
             sp.t += tpf / SPIT_TIME;
             double p = Math.min(1, sp.t);
-            sp.glob.setCenterX(sp.sx + (sp.tx - sp.sx) * p);
-            sp.glob.setCenterY(sp.sy + (sp.ty - sp.sy) * p - 4 * SPIT_ARC * p * (1 - p));
+            sp.glob.setTranslateX(sp.tx);
+            sp.glob.setTranslateY(sp.sy + (sp.ty - sp.sy) * p * p);
             sp.mark.setOpacity(0.5 + 0.5 * Math.abs(Math.sin(clock * 14)));
             if (sp.t >= 1) {
                 spits.remove(sp);
-                world.getChildren().removeAll(sp.glob, sp.mark);
+                world.getChildren().removeAll(sp.glob, sp.mark, sp.reach);
                 ring(sp.tx, sp.ty, Color.web("#b070e0"));
+                splashBarbs(sp.tx, sp.ty);
                 app.sfx(Sfx.DUMP);
                 Cloud c = new Cloud(sp.tx, sp.ty);
                 clouds.add(c);
@@ -645,6 +693,162 @@ public final class ChaseScreen extends Screen {
                 if (invincible <= 0 && Math.hypot(pfx - sp.tx, pfy - sp.ty) < SPIT_SPLASH_R) hurt(sp.tx, sp.ty);
             }
         }
+    }
+
+    private static Group barbedGlob() {
+        ImageView iv = Sprites.view("boss/poison_barb.png");
+        iv.setLayoutX(-iv.getImage().getWidth() / 2);
+        iv.setLayoutY(-iv.getImage().getHeight());
+        Group g = new Group(iv);
+        g.setMouseTransparent(true);
+        return g;
+    }
+
+    private static Group barbShape() {
+        ImageView iv = Sprites.view("boss/barb_shard.png");
+        iv.setLayoutX(-iv.getImage().getWidth() / 2);
+        iv.setLayoutY(-iv.getImage().getHeight() / 2);
+        Group g = new Group(iv);
+        g.setMouseTransparent(true);
+        return g;
+    }
+
+    private static Group crumpledPaper() {
+        Polygon ball = new Polygon(-8, -2, -5, -7, 0, -9, 6, -6, 9, -1, 7, 5, 1, 8, -5, 6);
+        ball.setFill(Color.web("#ece6d6")); ball.setStroke(Color.web("#8a8470")); ball.setStrokeWidth(1);
+        Polyline c1 = new Polyline(-5, -6, -1, -1, -4, 4), c2 = new Polyline(2, -7, 1, 0, 6, 3);
+        for (Polyline c : new Polyline[] {c1, c2}) { c.setFill(null); c.setStroke(Color.web("#b8b09c")); c.setStrokeWidth(1); }
+        Group g = new Group(ball, c1, c2);
+        g.setMouseTransparent(true);
+        return g;
+    }
+
+    private void summonWisps() {
+        double base = Math.atan2(pfy - cfy, pfx - cfx);
+        int n = enraged ? 5 : 3;
+        for (int i = 0; i < n; i++) {
+            double a = base + (i - (n - 1) / 2.0) * 0.32;
+            Wisp w = new Wisp(cfx + Math.cos(a) * 24, cfy + Math.sin(a) * 24, Math.cos(a), Math.sin(a));
+            wisps.add(w);
+            world.getChildren().add(w.node);
+        }
+        app.sfx(Sfx.DUMP);
+    }
+
+    private void updateWisps(double tpf) {
+        for (Wisp w : new ArrayList<>(wisps)) {
+            w.age += tpf;
+            double k = Math.min(1, 0.35 + w.age / 0.4);
+            w.x += w.dx * WISP_SPEED * k * tpf;
+            w.y += w.dy * WISP_SPEED * k * tpf;
+            w.travelled += WISP_SPEED * k * tpf;
+            if (invincible <= 0 && Math.hypot(pfx - w.x, pfy - w.y) < WISP_HIT) {
+                wisps.remove(w);
+                world.getChildren().remove(w.node);
+                scatterBag(w.x, w.y - 25);
+                hurt(w.x, w.y);
+                if (retryActive) return;
+                continue;
+            }
+            if (w.travelled >= WISP_RANGE || w.x < 0 || w.x > WORLD_W || w.y < Y1 || w.y > Y2) {
+                crumple(w);
+                continue;
+            }
+            double bill = Math.sin(clock * 9 + w.age * 4);
+            double grow = Math.min(1, 0.3 + w.age / 0.3 * 0.7);
+            w.node.setLayoutX(w.x - 24);
+            boolean over = blocked(w.x, w.y, 10, 6);
+            w.lift += ((over ? 34 : 0) - w.lift) * Math.min(1, tpf * 10);
+            w.node.setLayoutY(w.y - 52 - w.lift);
+            w.node.setViewOrder(over ? -2500 : -w.y);
+            w.node.setScaleX(grow * (1 + 0.06 * bill));
+            w.node.setScaleY(grow * (1 - 0.05 * bill));
+            w.node.setRotate(w.dx * 14 + bill * 4);
+        }
+    }
+
+    private void crumple(Wisp w) {
+        wisps.remove(w);
+        world.getChildren().remove(w.node);
+        ring(w.x, w.y - 26, Color.web("#e4def0"));
+        popFx.burst(w.x, w.y - 26, 6, () -> StoryFx.centeredItem("notebook_paper", 9), 70, 0.7, 200);
+        Paper p = new Paper();
+        p.x = w.x; p.y = w.y; p.vx = w.dx * 40; p.spin = 360 * (fxRng.nextBoolean() ? 1 : -1);
+        p.node.setViewOrder(-w.y);
+        papers.add(p);
+        world.getChildren().add(p.node);
+        app.sfx(Sfx.DUMP);
+    }
+
+    private void updatePapers(double tpf) {
+        for (Paper p : new ArrayList<>(papers)) {
+            p.life -= tpf;
+            p.x += p.vx * tpf;
+            p.vh -= 520 * tpf;
+            p.h += p.vh * tpf;
+            if (p.h <= 0) {
+                p.h = 0;
+                p.vh = p.vh < -70 ? -p.vh * 0.35 : 0;
+                p.vx *= 0.5;
+                p.spin *= 0.6;
+            }
+            p.node.setTranslateX(p.x);
+            p.node.setTranslateY(p.y - p.h);
+            p.node.setRotate(p.node.getRotate() + p.spin * tpf);
+            p.node.setOpacity(Math.min(1, p.life / 0.6));
+            if (p.life <= 0) { papers.remove(p); world.getChildren().remove(p.node); }
+        }
+    }
+
+    private void scatterBag(double x, double y) {
+        ring(x, y, Color.web("#e4def0"));
+        popFx.burst(x, y, 12, () -> StoryFx.centeredItem("plastic_bag", 12), 130, 0.9, 220);
+        app.sfx(Sfx.DUMP);
+    }
+
+    private void splashBarbs(double x, double y) {
+        double off = fxRng.nextDouble() * Math.PI * 2;
+        for (int i = 0; i < BARB_COUNT; i++) {
+            double a = off + i * Math.PI * 2 / BARB_COUNT + (fxRng.nextDouble() - 0.5) * 0.4;
+            double speed = 90 + fxRng.nextDouble() * 120, life = 0.24 + fxRng.nextDouble() * 0.16;
+            Barb b = new Barb(x, y, Math.cos(a), Math.sin(a), speed, life, (fxRng.nextBoolean() ? 1 : -1) * (360 + fxRng.nextDouble() * 720));
+            double sc = 0.55 + fxRng.nextDouble() * 0.5;
+            b.node.setScaleX(sc); b.node.setScaleY(sc);
+            barbs.add(b);
+            world.getChildren().add(b.node);
+        }
+        popFx.burst(x, y - 6, 12, () -> StoryFx.sparkle(2, Color.web("#c9b8ff")), 150, 0.5, 260);
+    }
+
+    private void updateBarbs(double tpf) {
+        for (Barb b : new ArrayList<>(barbs)) {
+            b.life -= tpf;
+            b.age += tpf;
+            b.x += b.dx * b.speed * tpf;
+            b.y += b.dy * b.speed * tpf;
+            boolean stuck = b.life <= 0 || blocked(b.x, b.y, 3, 3);
+            if (!stuck && invincible <= 0 && Math.hypot(pfx - b.x, pfy - b.y) < BARB_HIT) {
+                barbs.remove(b);
+                world.getChildren().remove(b.node);
+                hurt(b.x, b.y);
+                if (retryActive) return;
+                continue;
+            }
+            if (stuck) { barbs.remove(b); world.getChildren().remove(b.node); continue; }
+            b.node.setTranslateX(b.x);
+            b.node.setTranslateY(b.y - 8);
+            b.node.setRotate(b.rot0 + b.spin * b.age);
+            b.node.setViewOrder(-b.y);
+            b.node.setOpacity(Math.min(1, b.life / 0.1));
+        }
+    }
+
+    private void clearAttacks() {
+        for (Spit sp : spits) world.getChildren().removeAll(sp.glob, sp.mark, sp.reach);
+        for (Wisp w : wisps) world.getChildren().remove(w.node);
+        for (Barb b : barbs) world.getChildren().remove(b.node);
+        for (Paper p : papers) world.getChildren().remove(p.node);
+        spits.clear(); wisps.clear(); barbs.clear(); papers.clear();
     }
 
     private void updateGhosts() {
@@ -700,7 +904,12 @@ public final class ChaseScreen extends Screen {
         ring(pfx, pfy - 30, Color.web("#e06060"));
         app.sfx(Sfx.DUMP);
         double len = Math.max(1, Math.hypot(pfx - fromX, pfy - fromY));
-        for (int i = 0; i < 6; i++) stepPlayer((pfx - fromX) / len * 12, (pfy - fromY) / len * 12);   // knocked back
+        for (int i = 0; i < 6; i++) {                                                                 // knocked back
+            double ox = pfx, oy = pfy;
+            stepPlayer((pfx - fromX) / len * 12, (pfy - fromY) / len * 12);
+            double nd = Math.hypot(pfx - EXIT_X, pfy - EXIT_Y);
+            if (nd < 50 && nd < Math.hypot(ox - EXIT_X, oy - EXIT_Y)) { pfx = ox; pfy = oy; break; }
+        }
         if (hp <= 0) { retryActive = true; retryAlpha = 0; }
     }
 
@@ -988,13 +1197,6 @@ public final class ChaseScreen extends Screen {
             }
         }
         growFx.update(tpf);
-        double stop = barX - 34;
-        if (cfx < stop) {
-            cfx = Math.min(stop, cfx + 280 * tpf);
-            chaserImg.setImage(Sprites.get(def.rage()));
-        } else {
-            chaserImg.setImage(Sprites.get(STUN));
-        }
         placeNodes();
     }
 
@@ -1006,8 +1208,8 @@ public final class ChaseScreen extends Screen {
         playerImg.setLayoutY(pfy - SH + 10);
         playerImg.setViewOrder(-pfy);
         playerImg.setOpacity(invincible > 0 && ((int) (clock * 12) % 2 == 0) ? 0.35 : 1);
-        double shake = mode == Mode.TELEGRAPH ? (((int) (clock * 40) % 2) - 0.5) * 6 : 0;
-        double bob = Math.sin(clock * 6) * 2;                              // he is running from the very first frame, even while entering
+        double shake = wonT < 0 && mode == Mode.TELEGRAPH ? (((int) (clock * 40) % 2) - 0.5) * 6 : 0;
+        double bob = wonT >= 0 ? 0 : Math.sin(clock * 6) * 2;                              // he is running from the very first frame, even while entering
         chaserImg.setLayoutX(cfx - chaserImg.getImage().getWidth() / 2 + shake);
         chaserImg.setLayoutY(cfy - chaserImg.getImage().getHeight() + KNIGHT_FEET + bob);   // his boots sit where the Guardian's do
         chaserImg.setViewOrder(-cfy);
