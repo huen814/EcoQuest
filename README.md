@@ -2,7 +2,7 @@
 
 A 2D waste-sorting game built with Java, JavaFX and FXGL. Play as Lena or Adam, whose twin was kidnapped by the evil **Queen Bijou of the Grand Heap**. Pick up litter, sort it into the right bins, row a boat to pick up trash in the river, plant and grow saplings, and fight your way through bosses to rescue your sibling from the Queen's palace.
 
-> **Version 0.8.0.** Final build of the finals group project by group *codevibers* for Object Oriented Programming.
+> **Version 0.9.0.** Final build of the finals group project by group *codevibers* for Object Oriented Programming.
 
 ## Requirements
 - JDK 21
