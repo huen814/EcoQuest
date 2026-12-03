@@ -112,11 +112,6 @@ Run `gen_sprites.py` first. It writes the base textures, and the scripts below r
 
 The palace hall backdrops (`palace_hall.png`, `palace_hall_clean.png`) and `knight_source.png` are kept as finished art. Their source files are not in the repo.
 
-## Testing and Development Status
-- **Model layer:** compiled and fuzz-tested headlessly on all 15 levels/modes (10 campaign levels + 5 modes). A greedy bot clears level 1 with 3 stars. XP and level-up rules are covered by `tools/ProgressionCheck.java`.
-- **View layer:** runs with FXGL 21.1 via `mvn javafx:run` / IntelliJ and has been playtested by the author.
-- **Not done:** gamepad/mouse support, balance tuning (movement is tile-based, so speeds and reach differ from the earlier Swing prototype), animated clouds/factory smoke, background music (only the chase theme exists).
-
 ## Design Notes (OOP)
 - **Abstraction and inheritance:** `Pickup` is an abstract class extended by `WasteItem`, `SeedItem` and `BoostItem`. `Screen` is the abstract base of all the game's screens, and `ListScreen` (also abstract) extends it for `LevelSelectScreen` and `ModesScreen`.
 - **Polymorphism:** `EcoQuestApp` holds one `Screen` and calls `enter()`, `update()`, `exit()` and the input handlers (`onConfirm()`, `onPause()` and so on) without knowing which screen it is. Each `Pickup` subclass overrides `sprite()`.
