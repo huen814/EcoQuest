@@ -4,6 +4,16 @@ A 2D waste-sorting game built with Java, JavaFX and FXGL. Play as Lena or Adam, 
 
 > **Version 0.9.0.** Final build of the finals group project by group *codevibers* for Object Oriented Programming.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/title.png" width="48%" alt="EcoQuest title screen">
+  <img src="docs/screenshots/gameplay.png" width="48%" alt="Sorting litter in the park">
+  <img src="docs/screenshots/boss-muck-mound.png" width="48%" alt="First boss out of 3">
+  <img src="docs/screenshots/chase.png" width="48%" alt="Sir Filament">
+  <img src="docs/screenshots/queen_bijou.png" width="48%" alt="Queen Bijou">
+</p>
+
 ## Requirements
 - JDK 21
 - Maven
