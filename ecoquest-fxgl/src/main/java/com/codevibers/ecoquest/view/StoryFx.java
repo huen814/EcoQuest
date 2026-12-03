@@ -12,7 +12,6 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.image.ImageView;
-import javafx.scene.effect.BlendMode;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
@@ -105,7 +104,6 @@ public final class StoryFx {
         dark.setStroke(Color.web(road ? "#2b2838" : "#33241a")); dark.setStrokeWidth(w);
         lip.setStroke(Color.web(road ? "#9a95ab" : "#8a6e50")); lip.setStrokeWidth(2);
         lit.setStroke(Color.web("#b070ff", glowAlpha * 0.3)); lit.setStrokeWidth(2);
-        lit.setBlendMode(BlendMode.ADD);
         ground.getChildren().addAll(lip, dark);
         glow.getChildren().add(lit);
     }
@@ -139,6 +137,7 @@ public final class StoryFx {
             g.getChildren().addAll(skyGlow, pool);
         }
         g.setMouseTransparent(true);
+        g.setCache(true);
         return g;
     }
 

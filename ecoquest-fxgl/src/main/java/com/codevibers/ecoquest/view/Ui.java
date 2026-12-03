@@ -80,6 +80,7 @@ public final class Ui {
 
         public Label shadow(Color c) {
             setEffect(new DropShadow(0, 1.5, 1.5, c));
+            setCache(true);
             return this;
         }
 

@@ -30,6 +30,10 @@
                 <version>0.0.8</version>
                 <configuration>
                     <mainClass>com.codevibers.ecoquest.EcoQuestApp</mainClass>
+                    <options>
+                        <option>-Xms512m</option>
+                        <option>-Xmn256m</option>
+                    </options>
                 </configuration>
             </plugin>
         </plugins>

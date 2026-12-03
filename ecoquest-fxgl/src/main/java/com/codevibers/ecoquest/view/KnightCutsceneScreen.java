@@ -196,6 +196,8 @@ public final class KnightCutsceneScreen extends Screen {
             }
             dimRect.setOpacity(0); rain.setOpacity(0); mist.setOpacity(0); bolt.setVisible(false);
             for (Node n : new Node[] {dimRect, rain, mist, bolt, ground, crackGlow}) n.setMouseTransparent(true);
+            crackGlow.setBlendMode(BlendMode.ADD);
+            crackGlow.setCache(true);
             world.getChildren().addAll(scene, decor, mid, violet, dimRect, mist, ground, crackGlow, portalHolder, StoryFx.shadow(playerX, FEET, 36), knightShadow, knight, player, cubeLayer, bolt, rain, fx, skyFlash);
             world.setVisible(false);
         }

@@ -1,5 +1,6 @@
 package com.codevibers.ecoquest.view;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -25,8 +26,6 @@ import javafx.scene.transform.Shear;
  * grass, and the start menu. Wind comes in gusts on top of a gentle breeze; everything keys off {@link #wind}.
  */
 public final class MainMenuScreen extends Screen {
-    private static final int CONTINUE = 3;
-
     // ---- swaying grass: 3 depth bands, each cut into vertical strips so the sway can ripple across the screen
     private static final int BANDS = 3;
     private static final int STRIPS = 8;
@@ -142,19 +141,27 @@ public final class MainMenuScreen extends Screen {
         wallet.setLayoutX(26);
         wallet.setLayoutY(Ui.H - 100);
 
-        menu = new MenuBox(null, List.of(
-                new MenuBox.Entry("START GAME", app::showLevelSelect),
-                new MenuBox.Entry("GAME MODES", app::showModes),
-                new MenuBox.Entry("NEW GAME", app::newGame),
-                new MenuBox.Entry("CONTINUE", app::continueGame),
-                new MenuBox.Entry("HOW TO PLAY", app::showHowTo),
-                new MenuBox.Entry("COSMETICS SHOP", app::showShop),
-                new MenuBox.Entry("ATTRIBUTES", app::showAttributesFromMenu),
-                new MenuBox.Entry("SETTINGS", app::showSettings),
-                new MenuBox.Entry("QUIT", () -> System.exit(0))), 300, 30);
-        boolean canContinue = app.save().hasPlaythrough();
-        menu.setEnabled(CONTINUE, canContinue);
-        menu.setIndex(canContinue ? CONTINUE : 0);
+        boolean hasSave = app.save().hasPlaythrough();
+        List<MenuBox.Entry> entries = new ArrayList<>();
+        if (hasSave) {
+            entries.add(new MenuBox.Entry("START GAME", app::showLevelSelect));
+            entries.add(new MenuBox.Entry("GAME MODES", app::showModes));
+            entries.add(new MenuBox.Entry("NEW GAME", app::newGame));
+        } else {
+            entries.add(new MenuBox.Entry("NEW GAME", app::newGame));
+            entries.add(new MenuBox.Entry("GAME MODES", app::showModes));
+        }
+        if (hasSave) entries.add(new MenuBox.Entry("CONTINUE", app::continueGame));
+        entries.add(new MenuBox.Entry("HOW TO PLAY", app::showHowTo));
+        entries.add(new MenuBox.Entry("COSMETICS SHOP", app::showShop));
+        entries.add(new MenuBox.Entry("ATTRIBUTES", app::showAttributesFromMenu));
+        entries.add(new MenuBox.Entry("SETTINGS", app::showSettings));
+        entries.add(new MenuBox.Entry("QUIT", () -> System.exit(0)));
+        menu = new MenuBox(null, entries, 300, 30);
+        for (int i = 0; i < entries.size(); i++) {
+            if (hasSave && entries.get(i).label().equals("CONTINUE")) menu.setIndex(i);
+            else if (!hasSave && entries.get(i).label().equals("NEW GAME")) menu.setIndex(i);
+        }
         menu.setLayoutX((Ui.W - 300) / 2.0);
         menu.setLayoutY(104);
         root.getChildren().addAll(title, sub, menu);

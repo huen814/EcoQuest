@@ -186,6 +186,9 @@ public final class BossFightScreen extends Screen {
     private static final double BAR_W = 100;
     private static final javafx.scene.paint.LinearGradient CHARGE_IDLE = new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#c8fff4")), new Stop(0.5, Color.web("#5fe3c8")), new Stop(1, Color.web("#1f9e86")));
+    private static final Color C_LABEL_LIVE = Color.web("#ffe27a"), C_LABEL_IDLE = Color.web("#9ff3e0"),
+            C_STROKE_LIVE = Color.web("#ffd84a", 0.95), C_STROKE_IDLE = Color.web("#7fe8d0", 0.85),
+            C_GLOW_LIVE = Color.web("#ffd84a"), C_GLOW_IDLE = Color.web("#7fe8d0");
     private static final javafx.scene.paint.LinearGradient CHARGE_LIVE = new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#fff6c0")), new Stop(0.5, Color.web("#ffd84a")), new Stop(1, Color.web("#e0900f")));
     private final Rectangle chargeBack = new Rectangle(BAR_W + 4, 10, Color.web("#0b1220", 0.75)), chargeFill = new Rectangle(0, 6, Color.web("#7fe8d0"));
@@ -273,7 +276,7 @@ public final class BossFightScreen extends Screen {
         Rod(int slot, int count, double hover, boolean pipe) {
             this.slot = slot; this.count = count; this.hover = hover;
             node.getChildren().add(pipe ? spriteWH("boss/queen_pipe.png", 68, 24) : spriteWH("boss/queen_rebar.png", 80, 22));   // pixel-art rod, same style as her phase 2 trash
-            node.setEffect(glow);
+            node.setEffect(glow); node.setCache(true);
             node.setMouseTransparent(true);
         }
     }
@@ -926,7 +929,7 @@ public final class BossFightScreen extends Screen {
             TrashBullet tb = new TrashBullet(bossCenterX, bossCenterY, Math.cos(ang) * speed, Math.sin(ang) * speed, capShape());
             tb.hitR = 11; tb.ricochet = true; tb.bounces = 3; tb.spin = 720;
             tb.trail = Color.web("#ff3fa0");
-            tb.node.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#ff3fa0"), 8, 0.55, 0, 0));
+            tb.node.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#ff3fa0"), 8, 0.55, 0, 0)); tb.node.setCache(true);
             tb.onExpire = t -> {                                     // shatters after its last bounce
                 spark(t.x, t.y, Color.web("#d8dce8"), 7, 150);
                 spark(t.x, t.y, Color.web("#c0153f"), 4, 110);
@@ -1124,7 +1127,7 @@ public final class BossFightScreen extends Screen {
         Rectangle edge = new Rectangle(x, y, w, h);
         edge.setArcWidth(6); edge.setArcHeight(6);
         edge.setFill(Color.TRANSPARENT); edge.setStroke(Color.web("#ff66ff")); edge.setStrokeWidth(2.5);
-        edge.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#ff00ff"), 10, 0.7, 0, 0));
+        edge.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#ff00ff"), 10, 0.7, 0, 0)); edge.setCache(true);
         Group g = new Group(edge);
         return g;
     }
@@ -1225,6 +1228,7 @@ public final class BossFightScreen extends Screen {
         bossLabel.setText("TARNISHED QUEEN BIJOU");
         tint.setVisible(true);
         bossNormal.setEffect(bossAura); bossRage.setEffect(bossAura);
+        bossNormal.setCache(true); bossRage.setCache(true);
         bossLabel.setFill(Color.web("#e9b8ff"));
         bossLabel.setLayoutX((Ui.W - bossLabel.textWidth()) / 2.0);
         phaseFlash = 0; whiteFlash = 1;
@@ -1696,7 +1700,7 @@ public final class BossFightScreen extends Screen {
 
     private Group buildMeteorBall() {
         Group g = new Group(sprite("boss/takeout_meteor.png", 116));
-        g.setEffect(new DropShadow(BlurType.GAUSSIAN, AURA, 16, 0.8, 0, 0));
+        g.setEffect(new DropShadow(BlurType.GAUSSIAN, AURA, 16, 0.8, 0, 0)); g.setCache(true);
         return g;
     }
 
@@ -1717,10 +1721,10 @@ public final class BossFightScreen extends Screen {
         chargeGloss.setWidth(Math.max(0, BAR_W * frac - 2));
         chargeFill.setFill(chargeT > 0 ? CHARGE_LIVE : CHARGE_IDLE);
         chargeLabel.setText(chargeT > 0 ? "OVERCHARGE" : "SPIRIT");
-        chargeLabel.setFill(chargeT > 0 ? Color.web("#ffe27a") : Color.web("#9ff3e0"));
-        chargeBack.setStroke(chargeT > 0 ? Color.web("#ffd84a", 0.95) : Color.web("#7fe8d0", 0.85));
-        if (chargeT > 0) { chargeGlow.setColor(Color.web("#ffd84a")); chargeGlow.setRadius(8 + 8 * beat); chargeBack.setEffect(chargeGlow); }
-        else if (frac > 0.85) { chargeGlow.setColor(Color.web("#7fe8d0")); chargeGlow.setRadius(5 + 6 * beat); chargeBack.setEffect(chargeGlow); }   // nearly ready: the bar pulses
+        chargeLabel.setFill(chargeT > 0 ? C_LABEL_LIVE : C_LABEL_IDLE);
+        chargeBack.setStroke(chargeT > 0 ? C_STROKE_LIVE : C_STROKE_IDLE);
+        if (chargeT > 0) { chargeGlow.setColor(C_GLOW_LIVE); chargeGlow.setRadius(8 + 8 * beat); chargeBack.setEffect(chargeGlow); }
+        else if (frac > 0.85) { chargeGlow.setColor(C_GLOW_IDLE); chargeGlow.setRadius(5 + 6 * beat); chargeBack.setEffect(chargeGlow); }   // nearly ready: the bar pulses
         else chargeBack.setEffect(null);
 
         if (seed == null) {
@@ -1765,7 +1769,7 @@ public final class BossFightScreen extends Screen {
         ImageView seedImg = Sprites.view("world/seed.png");
         seedImg.setFitWidth(26); seedImg.setFitHeight(32.5); seedImg.setX(-13); seedImg.setY(-22);
         seed = new Group(glowImg, seedImg);
-        seed.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#7fe05a"), 10, 0.7, 0, 0));
+        seed.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.web("#7fe05a"), 10, 0.7, 0, 0)); seed.setCache(true);
         seed.setTranslateX(x); seed.setTranslateY(y);
         seed.setScaleX(0.3); seed.setScaleY(0.3);
         seed.setMouseTransparent(true);
@@ -1798,13 +1802,13 @@ public final class BossFightScreen extends Screen {
 
     private static Node bananaPeelNode() {
         ImageView v = sprite("boss/stink_peel.png", 52);
-        v.setEffect(new DropShadow(BlurType.GAUSSIAN, AURA, 8, 0.6, 0, 0));
+        v.setEffect(new DropShadow(BlurType.GAUSSIAN, AURA, 8, 0.6, 0, 0)); v.setCache(true);
         return new Group(v);
     }
 
     private static Node sodaCanNode() {
         ImageView can = sprite("boss/trash_can.png", 60);
-        can.setEffect(new DropShadow(BlurType.GAUSSIAN, AURA, 14, 0.9, 0, 0));
+        can.setEffect(new DropShadow(BlurType.GAUSSIAN, AURA, 14, 0.9, 0, 0)); can.setCache(true);
         return can;
     }
 

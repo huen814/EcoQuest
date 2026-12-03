@@ -772,6 +772,9 @@ public final class ChaseScreen extends Screen {
         debris.setViewOrder(-1000);                               // in front of the cubes, the ghosts and the characters, behind the wall of wood
         bolt.setViewOrder(-0.8); bolt.setVisible(false); bolt.setMouseTransparent(true);
         popFx.setViewOrder(-3000);
+        ground.setCache(true);
+        crackGlow.setBlendMode(BlendMode.ADD);
+        crackGlow.setCache(true);
         world.getChildren().addAll(ground, crackGlow, mist, debris, bolt, popFx);
     }
 
@@ -1027,7 +1030,7 @@ public final class ChaseScreen extends Screen {
         }
         double target = Math.max(0, Math.min(WORLD_W - Ui.W, pfx - Ui.W * 0.38));
         cameraX += (target - cameraX) * 0.12;
-        world.setTranslateX(-cameraX);
+        world.setTranslateX(-Math.round(cameraX));
     }
 
     private void refreshHud() {
